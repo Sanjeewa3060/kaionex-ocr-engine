@@ -1,0 +1,35 @@
+services:
+  kaionex-ocr-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kaionex-ocr-engine
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - APP_ENV=development
+      - OCR_USE_GPU=false
+      - OCR_PRINTED_BACKEND=rapidocr
+      - SUBSCRIPTION_BACKEND=sqlite
+      - SUBSCRIPTION_DB_PATH=/app/tmp/kaionex_subscriptions.sqlite3
+    volumes:
+      - kaionex_model_cache:/app/model_weights
+      - kaionex_runtime_tmp:/app/tmp
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+volumes:
+  kaionex_model_cache:
+  kaionex_runtime_tmp:

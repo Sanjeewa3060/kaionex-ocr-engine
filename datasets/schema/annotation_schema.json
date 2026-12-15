@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "KAIONEX OCR Dataset Sample Record",
+  "type": "object",
+  "required": [
+    "sample_id",
+    "image_path",
+    "document_type",
+    "languages",
+    "script_type",
+    "group_id",
+    "consent_source"
+  ],
+  "properties": {
+    "sample_id": { "type": "string" },
+    "image_path": { "type": "string" },
+    "document_type": { "type": "string" },
+    "languages": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["en", "ta", "si"] }
+    },
+    "script_type": { "type": "string", "enum": ["printed", "handwritten", "mixed"] },
+    "group_id": {
+      "type": "string",
+      "description": "Writer ID, merchant ID, or template ID used for leakage-free splitting"
+    },
+    "consent_source": {
+      "type": "string",
+      "enum": ["synthetic", "authorized_internal", "anonymized_public"]
+    },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["text", "bbox"],
+        "properties": {
+          "text": { "type": "string" },
+          "bbox": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "script_type": { "type": "string", "enum": ["printed", "handwritten"] },
+          "language": { "type": "string", "enum": ["en", "ta", "si", "mixed"] },
+          "field_label": { "type": "string" }
+        }
+      }
+    },
+    "fields": {
+      "type": "object",
+      "description": "Ground-truth structured fields (merchant_name, total_amount, transaction_date, ticket_fare, etc.)"
+    }
+  }
+}

@@ -1,0 +1,40 @@
+# KAIONEX OCR Engine - Optional GPU Inference Container (CUDA 12.1)
+FROM nvidia/cuda:12.1.1-cudnn8-runtime-ubuntu22.04
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    APP_ENV=production \
+    OCR_USE_GPU=true \
+    OCR_PRINTED_BACKEND=paddle
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3.11 \
+    python3-pip \
+    libgl1 \
+    libglib2.0-0 \
+    libgomp1 \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN useradd --create-home --shell /bin/bash kaionex
+WORKDIR /app
+
+COPY requirements.txt .
+RUN python3.11 -m pip install --upgrade pip && python3.11 -m pip install -r requirements.txt
+
+COPY app ./app
+COPY models ./models
+COPY preprocessing ./preprocessing
+COPY extraction ./extraction
+COPY evaluation ./evaluation
+COPY training ./training
+
+RUN mkdir -p /app/tmp /app/model_weights && chown -R kaionex:kaionex /app
+USER kaionex
+
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD curl -f http://localhost:8000/health || exit 1
+
+CMD ["python3.11", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

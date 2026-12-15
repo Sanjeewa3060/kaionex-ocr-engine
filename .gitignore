@@ -1,0 +1,95 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# Environment variables and secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.p12
+
+# Testing & coverage
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Model checkpoints, weights, and ONNX exports (do not commit large binaries)
+checkpoints/
+model_weights/
+pretrained_models/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.pdparams
+*.pdmodel
+*.pdiparams
+*.pdopt
+*.bin
+*.h5
+
+# Confidential & raw datasets (never commit real financial documents)
+datasets/raw/
+datasets/annotated/
+datasets/splits/
+datasets/private/
+datasets/uploads/
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.pdf
+*.tif
+*.tiff
+!docs/assets/*.png
+!docs/assets/*.jpg
+
+# Runtime data & temp files
+tmp/
+temp/
+logs/
+*.log
+*.db
+*.sqlite
+*.sqlite3
+.paddleocr/
+.paddlex/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Node / React Native client build artifacts
+integrations/react-native/node_modules/
+integrations/react-native/dist/

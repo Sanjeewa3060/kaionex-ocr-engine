@@ -1,0 +1,2705 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "KAIONEX OCR Engine",
+    "description": "Independent multilingual financial document intelligence and OCR REST API for Sri Lanka (Tamil, Sinhala, and English). Designed for secure integration with KAIONEX Wallet.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "System & Metadata"
+        ],
+        "summary": "Service health check",
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/model/version": {
+      "get": {
+        "tags": [
+          "System & Metadata"
+        ],
+        "summary": "Active OCR and classification model versions",
+        "operationId": "get_model_version_api_v1_model_version_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelVersionInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/capabilities": {
+      "get": {
+        "tags": [
+          "System & Metadata"
+        ],
+        "summary": "Supported languages, document types, subscription plans, and safety guarantees",
+        "operationId": "get_capabilities_api_v1_capabilities_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilitiesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/usage": {
+      "get": {
+        "tags": [
+          "System & Metadata"
+        ],
+        "summary": "Check authenticated user's OCR subscription plan and remaining monthly quota",
+        "operationId": "get_usage_api_v1_usage_get",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionUsageInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ocr/scan": {
+      "post": {
+        "tags": [
+          "OCR Recognition"
+        ],
+        "summary": "Auto-classify and extract structured data from any supported financial document",
+        "operationId": "scan_document_api_v1_ocr_scan_post",
+        "parameters": [
+          {
+            "name": "language_hint",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "en",
+                "ta",
+                "si",
+                "auto"
+              ],
+              "type": "string",
+              "default": "auto",
+              "title": "Language Hint"
+            }
+          },
+          {
+            "name": "async_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Process large document asynchronously and return a job_id",
+              "default": false,
+              "title": "Async Mode"
+            },
+            "description": "Process large document asynchronously and return a job_id"
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_scan_document_api_v1_ocr_scan_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/OCRScanResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AsyncJobResponse"
+                    }
+                  ],
+                  "title": "Response Scan Document Api V1 Ocr Scan Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ocr/receipt": {
+      "post": {
+        "tags": [
+          "OCR Recognition"
+        ],
+        "summary": "Extract structured fields and line items from supermarket receipts, restaurant bills, and fuel receipts",
+        "operationId": "scan_receipt_api_v1_ocr_receipt_post",
+        "parameters": [
+          {
+            "name": "language_hint",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "en",
+                "ta",
+                "si",
+                "auto"
+              ],
+              "type": "string",
+              "default": "auto",
+              "title": "Language Hint"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_scan_receipt_api_v1_ocr_receipt_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OCRScanResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ocr/ticket": {
+      "post": {
+        "tags": [
+          "OCR Recognition"
+        ],
+        "summary": "Extract SLTB bus, private bus, railway, or parking ticket fields",
+        "operationId": "scan_ticket_api_v1_ocr_ticket_post",
+        "parameters": [
+          {
+            "name": "language_hint",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "en",
+                "ta",
+                "si",
+                "auto"
+              ],
+              "type": "string",
+              "default": "auto",
+              "title": "Language Hint"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_scan_ticket_api_v1_ocr_ticket_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OCRScanResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ocr/handwritten": {
+      "post": {
+        "tags": [
+          "OCR Recognition"
+        ],
+        "summary": "Extract handwritten Tamil, Sinhala, or English expense notes and shop bills (Pro plan)",
+        "operationId": "scan_handwritten_api_v1_ocr_handwritten_post",
+        "parameters": [
+          {
+            "name": "language_hint",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "en",
+                "ta",
+                "si",
+                "auto"
+              ],
+              "type": "string",
+              "default": "auto",
+              "title": "Language Hint"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_scan_handwritten_api_v1_ocr_handwritten_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OCRScanResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ocr/statement": {
+      "post": {
+        "tags": [
+          "OCR Recognition"
+        ],
+        "summary": "Extract utility bills, credit card statements, and loan statements (Pro plan)",
+        "operationId": "scan_statement_api_v1_ocr_statement_post",
+        "parameters": [
+          {
+            "name": "language_hint",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "en",
+                "ta",
+                "si",
+                "auto"
+              ],
+              "type": "string",
+              "default": "auto",
+              "title": "Language Hint"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_scan_statement_api_v1_ocr_statement_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OCRScanResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ocr/classify": {
+      "post": {
+        "tags": [
+          "OCR Recognition"
+        ],
+        "summary": "Classify document type and detect languages without full field extraction",
+        "operationId": "classify_document_api_v1_ocr_classify_post",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_classify_document_api_v1_ocr_classify_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassificationResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ocr/jobs/{job_id}": {
+      "get": {
+        "tags": [
+          "OCR Recognition"
+        ],
+        "summary": "Poll status and result of an asynchronous OCR scan job",
+        "operationId": "get_async_job_api_v1_ocr_jobs__job_id__get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AsyncJobResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AsyncJobResponse": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "title": "Job Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "processing",
+              "completed",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OCRScanResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "status",
+          "created_at"
+        ],
+        "title": "AsyncJobResponse",
+        "description": "Response schema for asynchronous document processing jobs."
+      },
+      "Body_classify_document_api_v1_ocr_classify_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_classify_document_api_v1_ocr_classify_post"
+      },
+      "Body_scan_document_api_v1_ocr_scan_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "title": "File",
+            "description": "Financial document image (JPEG, PNG, WEBP, BMP, TIFF)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_scan_document_api_v1_ocr_scan_post"
+      },
+      "Body_scan_handwritten_api_v1_ocr_handwritten_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_scan_handwritten_api_v1_ocr_handwritten_post"
+      },
+      "Body_scan_receipt_api_v1_ocr_receipt_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_scan_receipt_api_v1_ocr_receipt_post"
+      },
+      "Body_scan_statement_api_v1_ocr_statement_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_scan_statement_api_v1_ocr_statement_post"
+      },
+      "Body_scan_ticket_api_v1_ocr_ticket_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_scan_ticket_api_v1_ocr_ticket_post"
+      },
+      "BoundingBox": {
+        "properties": {
+          "polygon": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Polygon",
+            "description": "4-point polygon [[x1,y1],[x2,y2],[x3,y3],[x4,y4]]"
+          },
+          "x_min": {
+            "type": "number",
+            "title": "X Min",
+            "default": 0.0
+          },
+          "y_min": {
+            "type": "number",
+            "title": "Y Min",
+            "default": 0.0
+          },
+          "x_max": {
+            "type": "number",
+            "title": "X Max",
+            "default": 0.0
+          },
+          "y_max": {
+            "type": "number",
+            "title": "Y Max",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "title": "BoundingBox",
+        "description": "Quadrilateral polygon and axis-aligned bounds in preprocessed image coordinates."
+      },
+      "CapabilitiesResponse": {
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "title": "Api Version"
+          },
+          "default_currency": {
+            "type": "string",
+            "title": "Default Currency"
+          },
+          "supported_languages": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Supported Languages"
+          },
+          "supported_document_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Supported Document Types"
+          },
+          "endpoints": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Endpoints"
+          },
+          "plans": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Plans"
+          },
+          "limits": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Limits"
+          },
+          "safety_guarantees": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Safety Guarantees"
+          }
+        },
+        "type": "object",
+        "required": [
+          "api_version",
+          "default_currency",
+          "supported_languages",
+          "supported_document_types",
+          "endpoints",
+          "plans",
+          "limits",
+          "safety_guarantees"
+        ],
+        "title": "CapabilitiesResponse",
+        "description": "Response schema for GET /api/v1/capabilities."
+      },
+      "ClassificationResponse": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "document_type": {
+            "$ref": "#/components/schemas/DocumentType"
+          },
+          "confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence"
+          },
+          "secondary_candidates": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Secondary Candidates"
+          },
+          "detected_languages": {
+            "items": {
+              "$ref": "#/components/schemas/LanguageCode"
+            },
+            "type": "array",
+            "title": "Detected Languages"
+          },
+          "script_type": {
+            "$ref": "#/components/schemas/TextScriptType",
+            "default": "unknown"
+          },
+          "quality": {
+            "$ref": "#/components/schemas/QualityAssessment"
+          },
+          "processing_time_ms": {
+            "type": "number",
+            "title": "Processing Time Ms",
+            "default": 0.0
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionUsageInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "request_id",
+          "document_type",
+          "confidence",
+          "quality"
+        ],
+        "title": "ClassificationResponse",
+        "description": "Response schema for POST /api/v1/ocr/classify."
+      },
+      "DocumentType": {
+        "type": "string",
+        "enum": [
+          "supermarket_receipt",
+          "restaurant_bill",
+          "handwritten_shop_bill",
+          "handwritten_expense_note",
+          "bus_ticket",
+          "railway_ticket",
+          "parking_ticket",
+          "fuel_receipt",
+          "electricity_bill",
+          "water_bill",
+          "internet_bill",
+          "credit_card_statement",
+          "loan_statement",
+          "bank_deposit_slip",
+          "invoice",
+          "payment_voucher",
+          "unknown"
+        ],
+        "title": "DocumentType"
+      },
+      "ExpenseCategorySuggestion": {
+        "properties": {
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "subcategory": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subcategory"
+          },
+          "confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence"
+          },
+          "source": {
+            "type": "string",
+            "const": "inferred",
+            "title": "Source",
+            "default": "inferred"
+          },
+          "matched_signals": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Matched Signals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category",
+          "confidence"
+        ],
+        "title": "ExpenseCategorySuggestion",
+        "description": "Inferred expense classification (strictly separated from OCR-extracted text)."
+      },
+      "ExtractedField_float_": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "default": 0.0
+          },
+          "source": {
+            "$ref": "#/components/schemas/FieldSource",
+            "default": "extracted"
+          },
+          "needs_review": {
+            "type": "boolean",
+            "title": "Needs Review",
+            "default": false
+          },
+          "review_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Reason"
+          }
+        },
+        "type": "object",
+        "title": "ExtractedField[float]"
+      },
+      "ExtractedField_int_": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "default": 0.0
+          },
+          "source": {
+            "$ref": "#/components/schemas/FieldSource",
+            "default": "extracted"
+          },
+          "needs_review": {
+            "type": "boolean",
+            "title": "Needs Review",
+            "default": false
+          },
+          "review_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Reason"
+          }
+        },
+        "type": "object",
+        "title": "ExtractedField[int]"
+      },
+      "ExtractedField_str_": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "default": 0.0
+          },
+          "source": {
+            "$ref": "#/components/schemas/FieldSource",
+            "default": "extracted"
+          },
+          "needs_review": {
+            "type": "boolean",
+            "title": "Needs Review",
+            "default": false
+          },
+          "review_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Reason"
+          }
+        },
+        "type": "object",
+        "title": "ExtractedField[str]"
+      },
+      "FieldSource": {
+        "type": "string",
+        "enum": [
+          "extracted",
+          "inferred",
+          "validated"
+        ],
+        "title": "FieldSource"
+      },
+      "FinancialValidationResult": {
+        "properties": {
+          "is_consistent": {
+            "type": "boolean",
+            "title": "Is Consistent",
+            "default": true
+          },
+          "computed_sum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed Sum"
+          },
+          "stated_total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stated Total"
+          },
+          "discrepancy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discrepancy"
+          },
+          "checks_passed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Checks Passed"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "title": "FinancialValidationResult",
+        "description": "Arithmetic and logical consistency checks on extracted amounts."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HandwrittenExpenseEntry": {
+        "properties": {
+          "line_index": {
+            "type": "integer",
+            "title": "Line Index"
+          },
+          "original_description": {
+            "type": "string",
+            "title": "Original Description",
+            "description": "Original Tamil, Sinhala, or English text preserved verbatim"
+          },
+          "translated_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Translated Description",
+            "description": "Optional English translation when a known term matches"
+          },
+          "language": {
+            "$ref": "#/components/schemas/LanguageCode",
+            "default": "unknown"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "default": "LKR"
+          },
+          "suggested_category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExpenseCategorySuggestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "default": 0.0
+          },
+          "needs_review": {
+            "type": "boolean",
+            "title": "Needs Review",
+            "default": false
+          },
+          "review_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line_index",
+          "original_description"
+        ],
+        "title": "HandwrittenExpenseEntry",
+        "description": "One independent expense line parsed from a handwritten note or shop bill."
+      },
+      "HandwrittenNoteData": {
+        "properties": {
+          "merchant_or_title": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "transaction_date": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/HandwrittenExpenseEntry"
+            },
+            "type": "array",
+            "title": "Entries"
+          },
+          "total_line_detected": {
+            "type": "boolean",
+            "title": "Total Line Detected",
+            "default": false
+          },
+          "total_line_raw_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Line Raw Text"
+          },
+          "stated_total": {
+            "$ref": "#/components/schemas/ExtractedField_float_"
+          },
+          "computed_sum": {
+            "type": "number",
+            "title": "Computed Sum",
+            "default": 0.0
+          },
+          "sum_matches_total": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sum Matches Total"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "default": "LKR"
+          },
+          "primary_language": {
+            "$ref": "#/components/schemas/LanguageCode",
+            "default": "unknown"
+          },
+          "handwriting_model_status": {
+            "type": "string",
+            "title": "Handwriting Model Status",
+            "default": "baseline_unvalidated_for_production_tamil_sinhala"
+          }
+        },
+        "type": "object",
+        "title": "HandwrittenNoteData",
+        "description": "Structured extraction for multi-line handwritten expense notes and shop bills.\n\nTotal/summary lines (e.g., '\u0bae\u0bca\u0ba4\u0bcd\u0ba4\u0bae\u0bcd - 2700', '\u0db8\u0dd4\u0dc5\u0dd4 \u0d91\u0d9a\u0dad\u0dd4\u0dc0', 'Total') are separated\nfrom individual expense entries so they are never double-counted as expenses."
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded"
+            ],
+            "title": "Status"
+          },
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
+          },
+          "printed_ocr_ready": {
+            "type": "boolean",
+            "title": "Printed Ocr Ready"
+          },
+          "handwriting_ocr_ready": {
+            "type": "boolean",
+            "title": "Handwriting Ocr Ready"
+          },
+          "uptime_seconds": {
+            "type": "number",
+            "title": "Uptime Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "service",
+          "version",
+          "environment",
+          "printed_ocr_ready",
+          "handwriting_ocr_ready",
+          "uptime_seconds"
+        ],
+        "title": "HealthResponse",
+        "description": "Response schema for GET /health."
+      },
+      "LanguageCode": {
+        "type": "string",
+        "enum": [
+          "en",
+          "ta",
+          "si",
+          "mixed",
+          "unknown"
+        ],
+        "title": "LanguageCode"
+      },
+      "ModelVersionInfo": {
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "title": "Api Version"
+          },
+          "printed_ocr_engine": {
+            "type": "string",
+            "title": "Printed Ocr Engine"
+          },
+          "printed_ocr_version": {
+            "type": "string",
+            "title": "Printed Ocr Version"
+          },
+          "handwriting_ocr_engine": {
+            "type": "string",
+            "title": "Handwriting Ocr Engine"
+          },
+          "handwriting_ocr_version": {
+            "type": "string",
+            "title": "Handwriting Ocr Version"
+          },
+          "handwriting_validated_for_production": {
+            "type": "boolean",
+            "title": "Handwriting Validated For Production",
+            "default": false
+          },
+          "classifier_version": {
+            "type": "string",
+            "title": "Classifier Version"
+          },
+          "extractors_version": {
+            "type": "string",
+            "title": "Extractors Version"
+          },
+          "extra": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Extra"
+          }
+        },
+        "type": "object",
+        "required": [
+          "api_version",
+          "printed_ocr_engine",
+          "printed_ocr_version",
+          "handwriting_ocr_engine",
+          "handwriting_ocr_version",
+          "classifier_version",
+          "extractors_version"
+        ],
+        "title": "ModelVersionInfo",
+        "description": "Version metadata for loaded OCR and classification components."
+      },
+      "OCRScanResponse": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "needs_review",
+              "partial"
+            ],
+            "title": "Status",
+            "default": "completed"
+          },
+          "document_type": {
+            "$ref": "#/components/schemas/DocumentType"
+          },
+          "document_type_confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Document Type Confidence"
+          },
+          "detected_languages": {
+            "items": {
+              "$ref": "#/components/schemas/LanguageCode"
+            },
+            "type": "array",
+            "title": "Detected Languages"
+          },
+          "primary_language": {
+            "$ref": "#/components/schemas/LanguageCode",
+            "default": "unknown"
+          },
+          "script_type": {
+            "$ref": "#/components/schemas/TextScriptType",
+            "default": "printed"
+          },
+          "quality": {
+            "$ref": "#/components/schemas/QualityAssessment"
+          },
+          "original_recognized_text": {
+            "type": "string",
+            "title": "Original Recognized Text",
+            "default": ""
+          },
+          "text_lines": {
+            "items": {
+              "$ref": "#/components/schemas/OCRTextLine"
+            },
+            "type": "array",
+            "title": "Text Lines"
+          },
+          "structured_summary": {
+            "$ref": "#/components/schemas/StructuredSummary"
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReceiptExtractionData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ticket": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransportTicketData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "handwritten_note": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HandwrittenNoteData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "statement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatementExtractionData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "financial_validation": {
+            "$ref": "#/components/schemas/FinancialValidationResult"
+          },
+          "suggested_category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExpenseCategorySuggestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "overall_confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Overall Confidence",
+            "default": 0.0
+          },
+          "needs_user_review": {
+            "type": "boolean",
+            "title": "Needs User Review",
+            "default": true
+          },
+          "review_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Review Reasons"
+          },
+          "auto_transaction_created": {
+            "type": "boolean",
+            "const": false,
+            "title": "Auto Transaction Created",
+            "default": false
+          },
+          "requires_user_confirmation": {
+            "type": "boolean",
+            "const": true,
+            "title": "Requires User Confirmation",
+            "default": true
+          },
+          "processing_time_ms": {
+            "type": "number",
+            "title": "Processing Time Ms",
+            "default": 0.0
+          },
+          "model_versions": {
+            "$ref": "#/components/schemas/ModelVersionInfo"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionUsageInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "request_id",
+          "document_type",
+          "document_type_confidence",
+          "quality",
+          "model_versions"
+        ],
+        "title": "OCRScanResponse",
+        "description": "Unified versioned response returned by /api/v1/ocr/* endpoints."
+      },
+      "OCRTextLine": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence"
+          },
+          "bbox": {
+            "$ref": "#/components/schemas/BoundingBox"
+          },
+          "script_type": {
+            "$ref": "#/components/schemas/TextScriptType",
+            "default": "printed"
+          },
+          "language": {
+            "$ref": "#/components/schemas/LanguageCode",
+            "default": "unknown"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine",
+            "default": "unknown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "confidence"
+        ],
+        "title": "OCRTextLine",
+        "description": "Single detected and recognized text region."
+      },
+      "PaymentReminderSuggestion": {
+        "properties": {
+          "suggested_title": {
+            "type": "string",
+            "title": "Suggested Title"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "amount_due": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Due"
+          },
+          "minimum_payment": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum Payment"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "default": "LKR"
+          },
+          "source": {
+            "type": "string",
+            "const": "inferred",
+            "title": "Source",
+            "default": "inferred"
+          }
+        },
+        "type": "object",
+        "required": [
+          "suggested_title"
+        ],
+        "title": "PaymentReminderSuggestion",
+        "description": "Optional payment reminder suggestion for statements/bills (never auto-executes payments)."
+      },
+      "QualityAssessment": {
+        "properties": {
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "blur_score": {
+            "type": "number",
+            "title": "Blur Score",
+            "description": "Laplacian variance; higher indicates sharper text"
+          },
+          "brightness": {
+            "type": "number",
+            "title": "Brightness",
+            "description": "Mean grayscale luminance (0-255)"
+          },
+          "contrast": {
+            "type": "number",
+            "title": "Contrast",
+            "description": "Standard deviation of grayscale luminance"
+          },
+          "skew_angle_deg": {
+            "type": "number",
+            "title": "Skew Angle Deg",
+            "default": 0.0
+          },
+          "perspective_corrected": {
+            "type": "boolean",
+            "title": "Perspective Corrected",
+            "default": false
+          },
+          "is_thermal_or_faded": {
+            "type": "boolean",
+            "title": "Is Thermal Or Faded",
+            "default": false
+          },
+          "overall_quality": {
+            "type": "string",
+            "enum": [
+              "good",
+              "fair",
+              "poor"
+            ],
+            "title": "Overall Quality",
+            "default": "good"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "width",
+          "height",
+          "blur_score",
+          "brightness",
+          "contrast"
+        ],
+        "title": "QualityAssessment",
+        "description": "Image quality metrics computed before OCR inference."
+      },
+      "ReceiptExtractionData": {
+        "properties": {
+          "merchant_name": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "merchant_branch": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "transaction_date": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "transaction_time": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "invoice_number": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReceiptLineItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "item_extraction_unlocked": {
+            "type": "boolean",
+            "title": "Item Extraction Unlocked",
+            "default": true
+          },
+          "subtotal": {
+            "$ref": "#/components/schemas/ExtractedField_float_"
+          },
+          "tax": {
+            "$ref": "#/components/schemas/ExtractedField_float_"
+          },
+          "service_charge": {
+            "$ref": "#/components/schemas/ExtractedField_float_"
+          },
+          "discounts": {
+            "$ref": "#/components/schemas/ExtractedField_float_"
+          },
+          "total_amount": {
+            "$ref": "#/components/schemas/ExtractedField_float_"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "payment_method": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          }
+        },
+        "type": "object",
+        "title": "ReceiptExtractionData",
+        "description": "Structured extraction output for receipts, restaurant bills, fuel receipts, and invoices."
+      },
+      "ReceiptLineItem": {
+        "properties": {
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "original_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Text"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price"
+          },
+          "line_total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Total"
+          },
+          "confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "default": 0.0
+          },
+          "needs_review": {
+            "type": "boolean",
+            "title": "Needs Review",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "description"
+        ],
+        "title": "ReceiptLineItem",
+        "description": "Single purchased item extracted from a receipt or bill."
+      },
+      "StatementExtractionData": {
+        "properties": {
+          "statement_subtype": {
+            "type": "string",
+            "enum": [
+              "credit_card_statement",
+              "loan_statement",
+              "electricity_bill",
+              "water_bill",
+              "internet_bill",
+              "bank_deposit_slip",
+              "payment_voucher",
+              "unknown"
+            ],
+            "title": "Statement Subtype",
+            "default": "unknown"
+          },
+          "provider_or_bank": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "account_number_masked": {
+            "$ref": "#/components/schemas/ExtractedField_str_",
+            "description": "Masked account/card reference (e.g., ****1234) for privacy"
+          },
+          "statement_date": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "billing_period": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "payment_due_date": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "statement_balance": {
+            "$ref": "#/components/schemas/ExtractedField_float_"
+          },
+          "outstanding_balance": {
+            "$ref": "#/components/schemas/ExtractedField_float_"
+          },
+          "minimum_payment": {
+            "$ref": "#/components/schemas/ExtractedField_float_"
+          },
+          "previous_balance": {
+            "$ref": "#/components/schemas/ExtractedField_float_"
+          },
+          "total_amount": {
+            "$ref": "#/components/schemas/ExtractedField_float_"
+          },
+          "units_consumed": {
+            "$ref": "#/components/schemas/ExtractedField_float_"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "payment_reminder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentReminderSuggestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "StatementExtractionData",
+        "description": "Structured output for electricity/water/internet bills, card statements, and loan statements."
+      },
+      "StructuredSummary": {
+        "properties": {
+          "document_type": {
+            "$ref": "#/components/schemas/DocumentType",
+            "default": "unknown"
+          },
+          "merchant_name": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "transaction_date": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "invoice_number": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "ticket_number": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "subtotal": {
+            "$ref": "#/components/schemas/ExtractedField_float_"
+          },
+          "tax": {
+            "$ref": "#/components/schemas/ExtractedField_float_"
+          },
+          "discounts": {
+            "$ref": "#/components/schemas/ExtractedField_float_"
+          },
+          "total_amount": {
+            "$ref": "#/components/schemas/ExtractedField_float_"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "outstanding_balance": {
+            "$ref": "#/components/schemas/ExtractedField_float_"
+          },
+          "minimum_payment": {
+            "$ref": "#/components/schemas/ExtractedField_float_"
+          },
+          "statement_balance": {
+            "$ref": "#/components/schemas/ExtractedField_float_"
+          },
+          "payment_due_date": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "transport_route": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          }
+        },
+        "type": "object",
+        "title": "StructuredSummary",
+        "description": "Normalized high-level financial summary across all supported document types."
+      },
+      "SubscriptionUsageInfo": {
+        "properties": {
+          "plan": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "pro"
+            ],
+            "title": "Plan"
+          },
+          "is_pilot_complimentary": {
+            "type": "boolean",
+            "title": "Is Pilot Complimentary",
+            "default": false
+          },
+          "used_this_month": {
+            "type": "integer",
+            "title": "Used This Month"
+          },
+          "monthly_limit": {
+            "type": "integer",
+            "title": "Monthly Limit"
+          },
+          "remaining": {
+            "type": "integer",
+            "title": "Remaining"
+          },
+          "billing_period": {
+            "type": "string",
+            "title": "Billing Period"
+          },
+          "idempotent_replay": {
+            "type": "boolean",
+            "title": "Idempotent Replay",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan",
+          "used_this_month",
+          "monthly_limit",
+          "remaining",
+          "billing_period"
+        ],
+        "title": "SubscriptionUsageInfo",
+        "description": "Current user's OCR subscription entitlement and monthly usage summary."
+      },
+      "TextScriptType": {
+        "type": "string",
+        "enum": [
+          "printed",
+          "handwritten",
+          "mixed",
+          "unknown"
+        ],
+        "title": "TextScriptType"
+      },
+      "TransportTicketData": {
+        "properties": {
+          "ticket_subtype": {
+            "type": "string",
+            "enum": [
+              "sltb_bus",
+              "private_bus",
+              "railway",
+              "parking",
+              "unknown"
+            ],
+            "title": "Ticket Subtype",
+            "default": "unknown"
+          },
+          "transport_operator": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "ticket_number": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "date": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "time": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "route_number": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "passenger_count": {
+            "$ref": "#/components/schemas/ExtractedField_int_"
+          },
+          "ticket_fare": {
+            "$ref": "#/components/schemas/ExtractedField_float_"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/ExtractedField_str_"
+          },
+          "suggested_category": {
+            "$ref": "#/components/schemas/ExpenseCategorySuggestion"
+          }
+        },
+        "type": "object",
+        "title": "TransportTicketData",
+        "description": "Structured fields extracted from SLTB bus, private bus, railway, or parking tickets.\n\nMissing or unreadable fields are returned as null (None) and never invented."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

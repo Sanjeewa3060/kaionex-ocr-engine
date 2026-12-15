@@ -1,0 +1,60 @@
+<View>
+  <Header value="KAIONEX OCR - Sri Lankan Multilingual Financial Document Annotation" />
+  <Image name="image" value="$image" zoom="true" rotateControl="true" />
+
+  <View style="display:flex; gap:16px; margin-top:12px;">
+    <View style="flex:1;">
+      <Header value="Document Type" size="5" />
+      <Choices name="document_type" toName="image" choice="single" showInLine="false" required="true">
+        <Choice value="supermarket_receipt" />
+        <Choice value="restaurant_bill" />
+        <Choice value="handwritten_shop_bill" />
+        <Choice value="handwritten_expense_note" />
+        <Choice value="bus_ticket" />
+        <Choice value="railway_ticket" />
+        <Choice value="parking_ticket" />
+        <Choice value="fuel_receipt" />
+        <Choice value="electricity_bill" />
+        <Choice value="water_bill" />
+        <Choice value="internet_bill" />
+        <Choice value="credit_card_statement" />
+        <Choice value="loan_statement" />
+        <Choice value="bank_deposit_slip" />
+        <Choice value="invoice" />
+        <Choice value="payment_voucher" />
+      </Choices>
+    </View>
+
+    <View style="flex:1;">
+      <Header value="Languages Present" size="5" />
+      <Choices name="languages" toName="image" choice="multiple" required="true">
+        <Choice value="en" />
+        <Choice value="ta" />
+        <Choice value="si" />
+      </Choices>
+
+      <Header value="Script Type" size="5" />
+      <Choices name="script_type" toName="image" choice="single" required="true">
+        <Choice value="printed" />
+        <Choice value="handwritten" />
+        <Choice value="mixed" />
+      </Choices>
+    </View>
+  </View>
+
+  <Header value="Text Bounding Boxes and Field Labels" size="5" />
+  <RectangleLabels name="bbox" toName="image">
+    <Label value="text_line" background="#2563EB" />
+    <Label value="handwritten_line" background="#9333EA" />
+    <Label value="merchant_name" background="#059669" />
+    <Label value="date" background="#D97706" />
+    <Label value="total_amount" background="#DC2626" />
+    <Label value="line_item" background="#0891B2" />
+    <Label value="ticket_fare" background="#E11D48" />
+    <Label value="route_number" background="#4F46E5" />
+    <Label value="due_date" background="#B45309" />
+  </RectangleLabels>
+
+  <Header value="Per-Region Ground-Truth Transcription (UTF-8 NFC)" size="5" />
+  <TextArea name="transcription" toName="image" editable="true" perRegion="true" required="false" maxSubmissions="1" rows="2" placeholder="Exact Tamil / Sinhala / English text..." />
+</View>
