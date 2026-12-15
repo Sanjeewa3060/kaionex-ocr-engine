@@ -19,7 +19,7 @@ def test_system_endpoints_and_openapi_swagger(api_client: TestClient):
 
     r_ver = api_client.get("/api/v1/model/version")
     assert r_ver.status_code == 200
-    assert r_ver.json()["api_version"] == "0.1.0"
+    assert r_ver.json()["api_version"] == "0.2.1"
 
     r_cap = api_client.get("/api/v1/capabilities")
     assert r_cap.status_code == 200
@@ -32,6 +32,8 @@ def test_system_endpoints_and_openapi_swagger(api_client: TestClient):
         "/health",
         "/api/v1/model/version",
         "/api/v1/capabilities",
+        "/api/v1/auth/config",
+        "/api/v1/auth/me",
         "/api/v1/ocr/scan",
         "/api/v1/ocr/receipt",
         "/api/v1/ocr/handwritten",
@@ -40,6 +42,14 @@ def test_system_endpoints_and_openapi_swagger(api_client: TestClient):
         "/api/v1/ocr/classify",
     ):
         assert expected in paths
+
+    # /api/v1/auth/config must expose public auth config ONLY and never leak supabase_secret_key
+    r_auth_cfg = api_client.get("/api/v1/auth/config")
+    assert r_auth_cfg.status_code == 200
+    auth_cfg = r_auth_cfg.json()
+    assert auth_cfg["supabase_project_ref"] == "omioybukqgnhvgbnompt"
+    assert "supabase_secret_key" not in auth_cfg
+    assert "secret" not in str(auth_cfg).lower()
 
 
 def test_unauthenticated_ocr_request_rejected(api_client: TestClient):
@@ -79,15 +89,34 @@ def test_receipt_and_ticket_live_ocr_endpoints(api_client: TestClient, test_sett
     assert data["structured_summary"]["transaction_date"]["value"] == "2026-12-15"
     assert data["usage"]["used_this_month"] == 1
 
-    # Replay with same Idempotency-Key does not increment quota
+    # Replay with same Idempotency-Key and SAME document returns cached response without duplicate OCR inference
+    orig_request_id = data["request_id"]
     r_replay = api_client.post(
         "/api/v1/ocr/receipt",
         headers={**headers, "Idempotency-Key": "test-rcpt-01"},
         files={"file": ("receipt.png", receipt_img, "image/png")},
     )
     assert r_replay.status_code == 200
+    assert r_replay.json()["request_id"] == orig_request_id
     assert r_replay.json()["usage"]["used_this_month"] == 1
     assert r_replay.json()["usage"]["idempotent_replay"] is True
+
+    # Reusing the SAME Idempotency-Key with a DIFFERENT document MUST be rejected (HTTP 409)
+    other_receipt_img = make_text_image_bytes(
+        [
+            "KEELLS SUPER",
+            "Invoice No: INV-999111",
+            "Date: 15/12/2026",
+            "GRAND TOTAL  LKR 3200.00",
+        ]
+    )
+    r_conflict = api_client.post(
+        "/api/v1/ocr/receipt",
+        headers={**headers, "Idempotency-Key": "test-rcpt-01"},
+        files={"file": ("other_receipt.png", other_receipt_img, "image/png")},
+    )
+    assert r_conflict.status_code == 409
+    assert r_conflict.json()["error"]["code"] == "IDEMPOTENCY_KEY_CONFLICT"
 
     # Bus ticket recognition
     ticket_img = make_text_image_bytes(

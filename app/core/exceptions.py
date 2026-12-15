@@ -106,6 +106,16 @@ class QuotaExceededError(KaionexOCRError):
         )
 
 
+class IdempotencyConflictError(KaionexOCRError):
+    def __init__(self, idempotency_key: str) -> None:
+        super().__init__(
+            "Idempotency-Key was already used with a different document or request payload.",
+            error_code="IDEMPOTENCY_KEY_CONFLICT",
+            status_code=409,
+            details={"idempotency_key": idempotency_key},
+        )
+
+
 class RateLimitExceededError(KaionexOCRError):
     def __init__(self, retry_after_seconds: int) -> None:
         super().__init__(

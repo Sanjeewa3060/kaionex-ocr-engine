@@ -58,3 +58,9 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm run typecheck
+
+      - name: Build KAIONEX OCR Studio frontend
+        working-directory: studio
+        run: |
+          npm install --no-audit --no-fund
+          npm run build

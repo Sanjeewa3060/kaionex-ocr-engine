@@ -38,6 +38,14 @@ class AuthenticatedUser:
             return str(raw)
         return None
 
+    @property
+    def studio_role(self) -> str | None:
+        """Return server-assigned Studio RBAC role strictly from app_metadata (never user_metadata)."""
+        raw = self.app_metadata.get("kaionex_studio_role")
+        if raw in {"admin", "annotator", "reviewer"}:
+            return str(raw)
+        return None
+
 
 class SupabaseAuthVerifier:
     """Verifies Supabase Bearer tokens with asymmetric JWKS caching and Auth API fallback."""
@@ -66,6 +74,7 @@ class SupabaseAuthVerifier:
         dev_user_id: str | None = None,
         dev_user_email: str | None = None,
         dev_plan: str | None = None,
+        dev_studio_role: str | None = None,
     ) -> AuthenticatedUser:
         """Validate incoming Authorization header and return AuthenticatedUser."""
         # Non-production dev bypass (explicitly forbidden when APP_ENV=production)
@@ -78,16 +87,23 @@ class SupabaseAuthVerifier:
                 app_meta: dict[str, Any] = {}
                 if dev_plan in {"normal", "pro"}:
                     app_meta["subscription_plan"] = dev_plan
+                if dev_studio_role in {"admin", "annotator", "reviewer"}:
+                    app_meta["kaionex_studio_role"] = dev_studio_role
                 return AuthenticatedUser(
                     user_id=dev_user_id,
                     email=dev_user_email,
                     app_metadata=app_meta,
                     auth_method="dev_bypass",
                 )
+            app_meta = {"subscription_plan": dev_plan or "pro"}
+            if dev_studio_role in {"admin", "annotator", "reviewer"}:
+                app_meta["kaionex_studio_role"] = dev_studio_role
+            else:
+                app_meta["kaionex_studio_role"] = "admin"
             return AuthenticatedUser(
                 user_id="dev-local-user",
                 email=dev_user_email or "developer@kaionex.local",
-                app_metadata={"subscription_plan": dev_plan or "pro"},
+                app_metadata=app_meta,
                 auth_method="dev_bypass",
             )
 

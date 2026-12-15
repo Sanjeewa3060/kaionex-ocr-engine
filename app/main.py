@@ -11,7 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import health, ocr
+from app.api.routes import health, ocr, studio
 from app.core.config import Settings, get_settings
 from app.core.exceptions import KaionexOCRError
 from app.core.logging import configure_logging, get_logger
@@ -20,6 +20,7 @@ from app.security.rate_limiter import SlidingWindowRateLimiter
 from app.security.subscriptions import SubscriptionManager
 from app.services.job_store import AsyncJobStore
 from app.services.pipeline import OCRDocumentPipeline
+from app.services.supabase_studio import build_studio_store
 from models.registry import ModelRegistry
 
 logger = get_logger(__name__)
@@ -104,13 +105,24 @@ def create_app(
     app.state.job_store = AsyncJobStore(ttl_seconds=cfg.async_job_ttl_seconds)
     app.state.model_registry = model_registry or ModelRegistry(cfg)
     app.state.ocr_pipeline = OCRDocumentPipeline(app.state.model_registry)
+    app.state.studio_store = build_studio_store(cfg)
 
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cfg.allowed_origins_list,
         allow_credentials=True,
-        allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Request-ID"],
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=[
+            "Accept",
+            "Authorization",
+            "Content-Type",
+            "Idempotency-Key",
+            "X-Request-ID",
+            "X-Dev-User-Id",
+            "X-Dev-User-Email",
+            "X-Dev-Plan",
+            "X-Dev-Studio-Role",
+        ],
     )
 
     @app.middleware("http")
@@ -170,6 +182,7 @@ def create_app(
 
     app.include_router(health.router)
     app.include_router(ocr.router)
+    app.include_router(studio.router)
     return app
 
 

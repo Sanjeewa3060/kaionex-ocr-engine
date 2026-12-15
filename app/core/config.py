@@ -22,7 +22,7 @@ class Settings(BaseSettings):
 
     # Application metadata
     app_name: str = "KAIONEX OCR Engine"
-    app_version: str = "0.1.0"
+    app_version: str = "0.2.1"
     app_env: Literal["development", "staging", "production", "test"] = "development"
     debug: bool = False
     log_level: str = "INFO"
@@ -35,17 +35,21 @@ class Settings(BaseSettings):
     max_upload_size_mb: int = 10
     max_image_dimension: int = 6000
     min_image_dimension: int = 64
-    allowed_origins: str = "https://app.kaionex.lk"
+    allowed_origins: str = "https://app.kaionex.lk,http://localhost:5173,http://127.0.0.1:5173"
+    studio_data_dir: str = "tmp/studio_data"
 
-    # Authentication (Supabase)
+    # Authentication & Database (Supabase - dedicated kaionex-ocr-engine project)
     auth_mode: Literal["supabase", "dev_bypass"] = "supabase"
-    supabase_url: str = "https://ndtfxrizvovmupneolsa.supabase.co"
+    supabase_project_ref: str = "omioybukqgnhvgbnompt"
+    supabase_url: str = "https://omioybukqgnhvgbnompt.supabase.co"
     supabase_publishable_key: str = ""
     supabase_secret_key: str = ""
     supabase_jwks_cache_ttl_seconds: int = 600
+    supabase_storage_bucket: str = "ocr-training-datasets"
     dev_jwt_secret: str = ""
 
-    # Subscription & Quota Enforcement
+    # Studio & Subscription Persistence
+    studio_storage_backend: Literal["sqlite", "supabase"] = "sqlite"
     subscription_backend: Literal["memory", "sqlite", "supabase"] = "sqlite"
     subscription_db_path: str = "tmp/kaionex_subscriptions.sqlite3"
     normal_plan_monthly_limit: int = 3

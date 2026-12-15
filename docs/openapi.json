@@ -3,7 +3,7 @@
   "info": {
     "title": "KAIONEX OCR Engine",
     "description": "Independent multilingual financial document intelligence and OCR REST API for Sri Lanka (Tamil, Sinhala, and English). Designed for secure integration with KAIONEX Wallet.",
-    "version": "0.1.0"
+    "version": "0.2.1"
   },
   "paths": {
     "/health": {
@@ -140,6 +140,22 @@
               ],
               "title": "X-Dev-Plan"
             }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
           }
         ],
         "responses": {
@@ -149,6 +165,165 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SubscriptionUsageInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/config": {
+      "get": {
+        "tags": [
+          "System & Metadata"
+        ],
+        "summary": "Public client authentication configuration (never exposes secret keys)",
+        "operationId": "get_public_auth_config_api_v1_auth_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "boolean"
+                      }
+                    ]
+                  },
+                  "type": "object",
+                  "title": "Response Get Public Auth Config Api V1 Auth Config Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "tags": [
+          "System & Metadata"
+        ],
+        "summary": "Return verified identity, server-side Studio RBAC role, and subscription tier for current JWT",
+        "operationId": "get_current_user_profile_api_v1_auth_me_get",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "title": "Response Get Current User Profile Api V1 Auth Me Get"
                 }
               }
             }
@@ -280,6 +455,22 @@
                 }
               ],
               "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
             }
           }
         ],
@@ -428,6 +619,22 @@
               ],
               "title": "X-Dev-Plan"
             }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
           }
         ],
         "requestBody": {
@@ -566,6 +773,22 @@
                 }
               ],
               "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
             }
           }
         ],
@@ -706,6 +929,22 @@
               ],
               "title": "X-Dev-Plan"
             }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
           }
         ],
         "requestBody": {
@@ -845,6 +1084,22 @@
               ],
               "title": "X-Dev-Plan"
             }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
           }
         ],
         "requestBody": {
@@ -968,6 +1223,22 @@
               ],
               "title": "X-Dev-Plan"
             }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
           }
         ],
         "requestBody": {
@@ -1084,6 +1355,22 @@
               ],
               "title": "X-Dev-Plan"
             }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
           }
         ],
         "responses": {
@@ -1109,10 +1396,2206 @@
           }
         }
       }
+    },
+    "/api/v1/studio/overview": {
+      "get": {
+        "tags": [
+          "KAIONEX OCR Studio"
+        ],
+        "summary": "OCR Studio overview metrics",
+        "operationId": "studio_overview_api_v1_studio_overview_get",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioOverviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/test-ocr": {
+      "post": {
+        "tags": [
+          "KAIONEX OCR Studio"
+        ],
+        "summary": "Run full OCR pipeline with original & preprocessed previews for Studio visualization",
+        "operationId": "studio_test_ocr_api_v1_studio_test_ocr_post",
+        "parameters": [
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "auto",
+                "receipt",
+                "ticket",
+                "handwritten",
+                "statement"
+              ],
+              "type": "string",
+              "default": "auto",
+              "title": "Mode"
+            }
+          },
+          {
+            "name": "language_hint",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "auto",
+                "en",
+                "ta",
+                "si"
+              ],
+              "type": "string",
+              "default": "auto",
+              "title": "Language Hint"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_studio_test_ocr_api_v1_studio_test_ocr_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioOCRTestResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/corrections": {
+      "post": {
+        "tags": [
+          "KAIONEX OCR Studio"
+        ],
+        "summary": "Save human-verified OCR correction as approved training ground truth (reviewer/admin only)",
+        "operationId": "studio_save_correction_api_v1_studio_corrections_post",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualCorrectionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetSampleMetadata"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/datasets": {
+      "get": {
+        "tags": [
+          "KAIONEX OCR Studio"
+        ],
+        "summary": "List and filter Studio dataset samples",
+        "operationId": "studio_list_datasets_api_v1_studio_datasets_get",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Language"
+            }
+          },
+          {
+            "name": "document_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Document Type"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DatasetSampleMetadata"
+                  },
+                  "title": "Response Studio List Datasets Api V1 Studio Datasets Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/datasets/stats": {
+      "get": {
+        "tags": [
+          "KAIONEX OCR Studio"
+        ],
+        "summary": "Dataset statistics breakdown",
+        "operationId": "studio_dataset_stats_api_v1_studio_datasets_stats_get",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetStatsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/datasets/upload": {
+      "post": {
+        "tags": [
+          "KAIONEX OCR Studio"
+        ],
+        "summary": "Upload a consented document into the private training dataset (annotator/admin)",
+        "operationId": "studio_upload_dataset_sample_api_v1_studio_datasets_upload_post",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_studio_upload_dataset_sample_api_v1_studio_datasets_upload_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Studio Upload Dataset Sample Api V1 Studio Datasets Upload Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/datasets/{sample_id}": {
+      "get": {
+        "tags": [
+          "KAIONEX OCR Studio"
+        ],
+        "summary": "Inspect a single dataset sample",
+        "operationId": "studio_get_sample_api_v1_studio_datasets__sample_id__get",
+        "parameters": [
+          {
+            "name": "sample_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sample Id"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetSampleDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/datasets/{sample_id}/annotations": {
+      "put": {
+        "tags": [
+          "KAIONEX OCR Studio"
+        ],
+        "summary": "Update draft bounding boxes/transcription (annotator) or review status (reviewer/admin)",
+        "operationId": "studio_update_annotations_api_v1_studio_datasets__sample_id__annotations_put",
+        "parameters": [
+          {
+            "name": "sample_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sample Id"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnotationUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetSampleMetadata"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/datasets/{sample_id}/review": {
+      "post": {
+        "tags": [
+          "KAIONEX OCR Studio"
+        ],
+        "summary": "Approve or reject a draft annotation as ground truth (reviewer/admin only)",
+        "operationId": "studio_review_annotation_api_v1_studio_datasets__sample_id__review_post",
+        "parameters": [
+          {
+            "name": "sample_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sample Id"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnotationReviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetSampleMetadata"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/datasets/split": {
+      "post": {
+        "tags": [
+          "KAIONEX OCR Studio"
+        ],
+        "summary": "Generate writer/merchant leakage-free train/val/test splits (admin only)",
+        "operationId": "studio_split_dataset_api_v1_studio_datasets_split_post",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatasetSplitRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Studio Split Dataset Api V1 Studio Datasets Split Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/datasets/export": {
+      "post": {
+        "tags": [
+          "KAIONEX OCR Studio"
+        ],
+        "summary": "Export approved dataset annotations for training (admin only)",
+        "operationId": "studio_export_dataset_api_v1_studio_datasets_export_post",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatasetExportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Studio Export Dataset Api V1 Studio Datasets Export Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/training/configs": {
+      "get": {
+        "tags": [
+          "KAIONEX OCR Studio"
+        ],
+        "summary": "List training targets, notebooks, and readiness checks",
+        "operationId": "studio_training_configs_api_v1_studio_training_configs_get",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Studio Training Configs Api V1 Studio Training Configs Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/training/validate-config": {
+      "post": {
+        "tags": [
+          "KAIONEX OCR Studio"
+        ],
+        "summary": "Validate model training hyperparameters and return Colab launch spec",
+        "operationId": "studio_validate_training_config_api_v1_studio_training_validate_config_post",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingConfigValidationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Studio Validate Training Config Api V1 Studio Training Validate Config Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/evaluations": {
+      "get": {
+        "tags": [
+          "KAIONEX OCR Studio"
+        ],
+        "summary": "List stored and baseline OCR evaluation reports",
+        "operationId": "studio_list_evaluations_api_v1_studio_evaluations_get",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response Studio List Evaluations Api V1 Studio Evaluations Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/evaluations/run": {
+      "post": {
+        "tags": [
+          "KAIONEX OCR Studio"
+        ],
+        "summary": "Run live synthetic multilingual evaluation benchmark (admin only)",
+        "operationId": "studio_run_evaluation_api_v1_studio_evaluations_run_post",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Studio Run Evaluation Api V1 Studio Evaluations Run Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/models": {
+      "get": {
+        "tags": [
+          "KAIONEX OCR Studio"
+        ],
+        "summary": "Detailed printed, handwritten, and classifier model version status",
+        "operationId": "studio_models_api_v1_studio_models_get",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Studio Models Api V1 Studio Models Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AnnotationReviewRequest": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approved_ground_truth",
+              "rejected"
+            ],
+            "title": "Decision"
+          },
+          "ground_truth_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ground Truth Text"
+          },
+          "financial_fields": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Financial Fields"
+          },
+          "boxes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BoundingBoxAnnotation"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boxes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "title": "AnnotationReviewRequest",
+        "description": "Reviewer/admin-only payload to approve or reject a draft annotation as ground truth."
+      },
+      "AnnotationUpdateRequest": {
+        "properties": {
+          "ground_truth_text": {
+            "type": "string",
+            "title": "Ground Truth Text"
+          },
+          "financial_fields": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Financial Fields"
+          },
+          "boxes": {
+            "items": {
+              "$ref": "#/components/schemas/BoundingBoxAnnotation"
+            },
+            "type": "array",
+            "title": "Boxes"
+          },
+          "document_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "languages": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LanguageCode"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Languages"
+          },
+          "script_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextScriptType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "writer_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Writer Id"
+          },
+          "approved_as_ground_truth": {
+            "type": "boolean",
+            "title": "Approved As Ground Truth",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ground_truth_text"
+        ],
+        "title": "AnnotationUpdateRequest",
+        "description": "Payload to update bounding boxes, transcriptions, and approval status of a dataset sample."
+      },
       "AsyncJobResponse": {
         "properties": {
           "job_id": {
@@ -1261,6 +3744,97 @@
         ],
         "title": "Body_scan_ticket_api_v1_ocr_ticket_post"
       },
+      "Body_studio_test_ocr_api_v1_studio_test_ocr_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_studio_test_ocr_api_v1_studio_test_ocr_post"
+      },
+      "Body_studio_upload_dataset_sample_api_v1_studio_datasets_upload_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "title": "File"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "printed_receipts",
+              "transport_tickets",
+              "handwritten_tamil",
+              "handwritten_sinhala",
+              "handwritten_english",
+              "utility_and_statements"
+            ],
+            "title": "Category",
+            "default": "printed_receipts"
+          },
+          "document_type": {
+            "$ref": "#/components/schemas/DocumentType",
+            "default": "supermarket_receipt"
+          },
+          "languages": {
+            "type": "string",
+            "title": "Languages",
+            "description": "Comma-separated language codes (en,ta,si)",
+            "default": "en"
+          },
+          "script_type": {
+            "$ref": "#/components/schemas/TextScriptType",
+            "default": "printed"
+          },
+          "writer_id": {
+            "type": "string",
+            "title": "Writer Id",
+            "default": "anon_writer_001"
+          },
+          "consent_source": {
+            "type": "string",
+            "enum": [
+              "synthetic",
+              "authorized_internal",
+              "anonymized_public",
+              "user_consented"
+            ],
+            "title": "Consent Source",
+            "default": "authorized_internal"
+          },
+          "consent_granted": {
+            "type": "boolean",
+            "title": "Consent Granted",
+            "default": false
+          },
+          "ground_truth_text": {
+            "type": "string",
+            "title": "Ground Truth Text",
+            "default": ""
+          },
+          "approved_as_ground_truth": {
+            "type": "boolean",
+            "title": "Approved As Ground Truth",
+            "default": false
+          },
+          "financial_fields_json": {
+            "type": "string",
+            "title": "Financial Fields Json",
+            "default": "{}"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_studio_upload_dataset_sample_api_v1_studio_datasets_upload_post"
+      },
       "BoundingBox": {
         "properties": {
           "polygon": {
@@ -1298,6 +3872,66 @@
         "type": "object",
         "title": "BoundingBox",
         "description": "Quadrilateral polygon and axis-aligned bounds in preprocessed image coordinates."
+      },
+      "BoundingBoxAnnotation": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "x": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Y"
+          },
+          "width": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Width"
+          },
+          "height": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Height"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "default": "text_line"
+          },
+          "transcription": {
+            "type": "string",
+            "title": "Transcription",
+            "default": ""
+          },
+          "language": {
+            "$ref": "#/components/schemas/LanguageCode",
+            "default": "unknown"
+          },
+          "script_type": {
+            "$ref": "#/components/schemas/TextScriptType",
+            "default": "printed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "x",
+          "y",
+          "width",
+          "height"
+        ],
+        "title": "BoundingBoxAnnotation",
+        "description": "Normalized percentage (0..100) bounding box + ground-truth transcription."
       },
       "CapabilitiesResponse": {
         "properties": {
@@ -1425,6 +4059,484 @@
         ],
         "title": "ClassificationResponse",
         "description": "Response schema for POST /api/v1/ocr/classify."
+      },
+      "DatasetExportRequest": {
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "jsonl",
+              "label_studio",
+              "paddleocr"
+            ],
+            "title": "Format",
+            "default": "jsonl"
+          },
+          "approved_only": {
+            "type": "boolean",
+            "title": "Approved Only",
+            "default": true
+          },
+          "dataset_version": {
+            "type": "string",
+            "title": "Dataset Version",
+            "default": "0.2.1"
+          }
+        },
+        "type": "object",
+        "title": "DatasetExportRequest"
+      },
+      "DatasetSampleDetail": {
+        "properties": {
+          "sample_id": {
+            "type": "string",
+            "title": "Sample Id"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "sha256": {
+            "type": "string",
+            "title": "Sha256"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "printed_receipts",
+              "transport_tickets",
+              "handwritten_tamil",
+              "handwritten_sinhala",
+              "handwritten_english",
+              "utility_and_statements"
+            ],
+            "title": "Category"
+          },
+          "document_type": {
+            "$ref": "#/components/schemas/DocumentType"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/LanguageCode"
+            },
+            "type": "array",
+            "title": "Languages"
+          },
+          "script_type": {
+            "$ref": "#/components/schemas/TextScriptType"
+          },
+          "writer_id": {
+            "type": "string",
+            "title": "Writer Id",
+            "description": "Anonymous writer, merchant, or template identifier"
+          },
+          "consent_source": {
+            "type": "string",
+            "enum": [
+              "synthetic",
+              "authorized_internal",
+              "anonymized_public",
+              "user_consented"
+            ],
+            "title": "Consent Source"
+          },
+          "consent_granted": {
+            "type": "boolean",
+            "title": "Consent Granted"
+          },
+          "annotation_status": {
+            "type": "string",
+            "enum": [
+              "unverified_prediction",
+              "in_review",
+              "approved_ground_truth",
+              "rejected"
+            ],
+            "title": "Annotation Status",
+            "default": "in_review"
+          },
+          "ground_truth_text": {
+            "type": "string",
+            "title": "Ground Truth Text",
+            "default": ""
+          },
+          "raw_ocr_prediction": {
+            "type": "string",
+            "title": "Raw Ocr Prediction",
+            "default": ""
+          },
+          "boxes": {
+            "items": {
+              "$ref": "#/components/schemas/BoundingBoxAnnotation"
+            },
+            "type": "array",
+            "title": "Boxes"
+          },
+          "financial_fields": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Financial Fields"
+          },
+          "split": {
+            "type": "string",
+            "enum": [
+              "unassigned",
+              "train",
+              "val",
+              "test"
+            ],
+            "title": "Split",
+            "default": "unassigned"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "verified_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified By"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          },
+          "image_width": {
+            "type": "integer",
+            "title": "Image Width",
+            "default": 0
+          },
+          "image_height": {
+            "type": "integer",
+            "title": "Image Height",
+            "default": 0
+          },
+          "image_data_uri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Data Uri"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sample_id",
+          "filename",
+          "sha256",
+          "category",
+          "document_type",
+          "languages",
+          "script_type",
+          "writer_id",
+          "consent_source",
+          "consent_granted",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "DatasetSampleDetail",
+        "description": "Full sample detail including inline image data URI for the Studio annotation canvas."
+      },
+      "DatasetSampleMetadata": {
+        "properties": {
+          "sample_id": {
+            "type": "string",
+            "title": "Sample Id"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "sha256": {
+            "type": "string",
+            "title": "Sha256"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "printed_receipts",
+              "transport_tickets",
+              "handwritten_tamil",
+              "handwritten_sinhala",
+              "handwritten_english",
+              "utility_and_statements"
+            ],
+            "title": "Category"
+          },
+          "document_type": {
+            "$ref": "#/components/schemas/DocumentType"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/LanguageCode"
+            },
+            "type": "array",
+            "title": "Languages"
+          },
+          "script_type": {
+            "$ref": "#/components/schemas/TextScriptType"
+          },
+          "writer_id": {
+            "type": "string",
+            "title": "Writer Id",
+            "description": "Anonymous writer, merchant, or template identifier"
+          },
+          "consent_source": {
+            "type": "string",
+            "enum": [
+              "synthetic",
+              "authorized_internal",
+              "anonymized_public",
+              "user_consented"
+            ],
+            "title": "Consent Source"
+          },
+          "consent_granted": {
+            "type": "boolean",
+            "title": "Consent Granted"
+          },
+          "annotation_status": {
+            "type": "string",
+            "enum": [
+              "unverified_prediction",
+              "in_review",
+              "approved_ground_truth",
+              "rejected"
+            ],
+            "title": "Annotation Status",
+            "default": "in_review"
+          },
+          "ground_truth_text": {
+            "type": "string",
+            "title": "Ground Truth Text",
+            "default": ""
+          },
+          "raw_ocr_prediction": {
+            "type": "string",
+            "title": "Raw Ocr Prediction",
+            "default": ""
+          },
+          "boxes": {
+            "items": {
+              "$ref": "#/components/schemas/BoundingBoxAnnotation"
+            },
+            "type": "array",
+            "title": "Boxes"
+          },
+          "financial_fields": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Financial Fields"
+          },
+          "split": {
+            "type": "string",
+            "enum": [
+              "unassigned",
+              "train",
+              "val",
+              "test"
+            ],
+            "title": "Split",
+            "default": "unassigned"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "verified_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified By"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          },
+          "image_width": {
+            "type": "integer",
+            "title": "Image Width",
+            "default": 0
+          },
+          "image_height": {
+            "type": "integer",
+            "title": "Image Height",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "sample_id",
+          "filename",
+          "sha256",
+          "category",
+          "document_type",
+          "languages",
+          "script_type",
+          "writer_id",
+          "consent_source",
+          "consent_granted",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "DatasetSampleMetadata",
+        "description": "Metadata record for a single locally stored training/evaluation sample."
+      },
+      "DatasetSplitRequest": {
+        "properties": {
+          "train_ratio": {
+            "type": "number",
+            "maximum": 0.9,
+            "minimum": 0.5,
+            "title": "Train Ratio",
+            "default": 0.75
+          },
+          "val_ratio": {
+            "type": "number",
+            "maximum": 0.35,
+            "minimum": 0.05,
+            "title": "Val Ratio",
+            "default": 0.15
+          },
+          "test_ratio": {
+            "type": "number",
+            "maximum": 0.35,
+            "minimum": 0.05,
+            "title": "Test Ratio",
+            "default": 0.1
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed",
+            "default": 42
+          },
+          "approved_only": {
+            "type": "boolean",
+            "title": "Approved Only",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "DatasetSplitRequest"
+      },
+      "DatasetStatsResponse": {
+        "properties": {
+          "total_samples": {
+            "type": "integer",
+            "title": "Total Samples"
+          },
+          "approved_ground_truth_count": {
+            "type": "integer",
+            "title": "Approved Ground Truth Count"
+          },
+          "pending_review_count": {
+            "type": "integer",
+            "title": "Pending Review Count"
+          },
+          "by_category": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "By Category"
+          },
+          "by_language": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "By Language"
+          },
+          "by_document_type": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "By Document Type"
+          },
+          "by_split": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "By Split"
+          },
+          "unique_writers": {
+            "type": "integer",
+            "title": "Unique Writers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_samples",
+          "approved_ground_truth_count",
+          "pending_review_count",
+          "by_category",
+          "by_language",
+          "by_document_type",
+          "by_split",
+          "unique_writers"
+        ],
+        "title": "DatasetStatsResponse"
       },
       "DocumentType": {
         "type": "string",
@@ -1919,6 +5031,117 @@
           "unknown"
         ],
         "title": "LanguageCode"
+      },
+      "ManualCorrectionRequest": {
+        "properties": {
+          "sample_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Id"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename",
+            "default": "corrected_document.png"
+          },
+          "image_base64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Base64"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "printed_receipts",
+              "transport_tickets",
+              "handwritten_tamil",
+              "handwritten_sinhala",
+              "handwritten_english",
+              "utility_and_statements"
+            ],
+            "title": "Category",
+            "default": "printed_receipts"
+          },
+          "document_type": {
+            "$ref": "#/components/schemas/DocumentType",
+            "default": "supermarket_receipt"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/LanguageCode"
+            },
+            "type": "array",
+            "title": "Languages"
+          },
+          "script_type": {
+            "$ref": "#/components/schemas/TextScriptType",
+            "default": "printed"
+          },
+          "writer_id": {
+            "type": "string",
+            "title": "Writer Id",
+            "default": "anon_writer_001"
+          },
+          "consent_source": {
+            "type": "string",
+            "enum": [
+              "synthetic",
+              "authorized_internal",
+              "anonymized_public",
+              "user_consented"
+            ],
+            "title": "Consent Source",
+            "default": "authorized_internal"
+          },
+          "consent_granted": {
+            "type": "boolean",
+            "title": "Consent Granted",
+            "default": false
+          },
+          "approved_as_ground_truth": {
+            "type": "boolean",
+            "title": "Approved As Ground Truth",
+            "default": false
+          },
+          "raw_ocr_prediction": {
+            "type": "string",
+            "title": "Raw Ocr Prediction",
+            "default": ""
+          },
+          "corrected_text": {
+            "type": "string",
+            "title": "Corrected Text",
+            "default": ""
+          },
+          "corrected_fields": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Corrected Fields"
+          },
+          "boxes": {
+            "items": {
+              "$ref": "#/components/schemas/BoundingBoxAnnotation"
+            },
+            "type": "array",
+            "title": "Boxes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ManualCorrectionRequest",
+        "description": "Payload to submit human-verified OCR corrections as a training annotation."
       },
       "ModelVersionInfo": {
         "properties": {
@@ -2557,6 +5780,124 @@
         "title": "StructuredSummary",
         "description": "Normalized high-level financial summary across all supported document types."
       },
+      "StudioOCRTestResponse": {
+        "properties": {
+          "scan": {
+            "$ref": "#/components/schemas/OCRScanResponse"
+          },
+          "original_image_base64": {
+            "type": "string",
+            "title": "Original Image Base64"
+          },
+          "preprocessed_image_base64": {
+            "type": "string",
+            "title": "Preprocessed Image Base64"
+          },
+          "preprocessed_width": {
+            "type": "integer",
+            "title": "Preprocessed Width"
+          },
+          "preprocessed_height": {
+            "type": "integer",
+            "title": "Preprocessed Height"
+          },
+          "image_sha256": {
+            "type": "string",
+            "title": "Image Sha256"
+          },
+          "duplicate_sample_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicate Sample Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scan",
+          "original_image_base64",
+          "preprocessed_image_base64",
+          "preprocessed_width",
+          "preprocessed_height",
+          "image_sha256"
+        ],
+        "title": "StudioOCRTestResponse",
+        "description": "Extended OCR testing response including original and preprocessed base64 image previews."
+      },
+      "StudioOverviewResponse": {
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "title": "Api Version"
+          },
+          "studio_version": {
+            "type": "string",
+            "title": "Studio Version"
+          },
+          "printed_ocr_ready": {
+            "type": "boolean",
+            "title": "Printed Ocr Ready"
+          },
+          "handwriting_validated": {
+            "type": "boolean",
+            "title": "Handwriting Validated"
+          },
+          "dataset_stats": {
+            "$ref": "#/components/schemas/DatasetStatsResponse"
+          },
+          "latest_evaluation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Evaluation"
+          },
+          "colab_notebooks": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Colab Notebooks"
+          },
+          "supabase_status": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Supabase Status"
+          },
+          "recent_samples": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetSampleMetadata"
+            },
+            "type": "array",
+            "title": "Recent Samples"
+          }
+        },
+        "type": "object",
+        "required": [
+          "api_version",
+          "studio_version",
+          "printed_ocr_ready",
+          "handwriting_validated",
+          "dataset_stats",
+          "colab_notebooks",
+          "supabase_status",
+          "recent_samples"
+        ],
+        "title": "StudioOverviewResponse"
+      },
       "SubscriptionUsageInfo": {
         "properties": {
           "plan": {
@@ -2614,6 +5955,64 @@
           "unknown"
         ],
         "title": "TextScriptType"
+      },
+      "TrainingConfigValidationRequest": {
+        "properties": {
+          "target_model": {
+            "type": "string",
+            "enum": [
+              "tamil_handwriting_crnn",
+              "sinhala_handwriting_crnn",
+              "english_handwriting_trocr",
+              "handwritten_amounts_crnn",
+              "printed_financial_paddleocr"
+            ],
+            "title": "Target Model"
+          },
+          "epochs": {
+            "type": "integer",
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Epochs",
+            "default": 30
+          },
+          "batch_size": {
+            "type": "integer",
+            "maximum": 128.0,
+            "minimum": 2.0,
+            "title": "Batch Size",
+            "default": 16
+          },
+          "learning_rate": {
+            "type": "number",
+            "maximum": 0.1,
+            "exclusiveMinimum": 0.0,
+            "title": "Learning Rate",
+            "default": 0.001
+          },
+          "early_stopping_patience": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Early Stopping Patience",
+            "default": 6
+          },
+          "use_augmentation": {
+            "type": "boolean",
+            "title": "Use Augmentation",
+            "default": true
+          },
+          "export_onnx": {
+            "type": "boolean",
+            "title": "Export Onnx",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "target_model"
+        ],
+        "title": "TrainingConfigValidationRequest"
       },
       "TransportTicketData": {
         "properties": {

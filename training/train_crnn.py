@@ -84,6 +84,8 @@ def train_crnn(config: CRNNTrainingConfig) -> dict[str, object]:
 
     config.output_dir.mkdir(parents=True, exist_ok=True)
     best_val_cer = float("inf")
+    epochs_without_improvement = 0
+    stopped_early = False
     history: list[dict[str, float]] = []
 
     for epoch in range(1, config.epochs + 1):
@@ -124,8 +126,9 @@ def train_crnn(config: CRNNTrainingConfig) -> dict[str, object]:
         val_cer = float(np.mean([character_error_rate(r, p) for r, p in zip(val_refs, val_preds)])) if val_refs else 1.0
         history.append({"epoch": epoch, "train_loss": round(avg_train_loss, 5), "val_cer": round(val_cer, 5)})
 
-        if val_cer <= best_val_cer:
+        if val_cer < best_val_cer:
             best_val_cer = val_cer
+            epochs_without_improvement = 0
             ckpt_path = config.output_dir / "best_crnn.pt"
             torch.save(
                 {
@@ -139,6 +142,11 @@ def train_crnn(config: CRNNTrainingConfig) -> dict[str, object]:
                 },
                 ckpt_path,
             )
+        else:
+            epochs_without_improvement += 1
+            if epochs_without_improvement >= config.early_stopping_patience:
+                stopped_early = True
+                break
 
     summary = {
         "model_version": config.model_version,
@@ -147,6 +155,8 @@ def train_crnn(config: CRNNTrainingConfig) -> dict[str, object]:
         "vocab_coverage_ratio": coverage.coverage_ratio,
         "missing_characters": coverage.missing_characters,
         "best_val_cer": round(best_val_cer, 5),
+        "stopped_early": stopped_early,
+        "epochs_completed": len(history),
         "history": history,
     }
     (config.output_dir / "training_summary.json").write_text(

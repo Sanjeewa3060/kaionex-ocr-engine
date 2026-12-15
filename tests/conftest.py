@@ -56,7 +56,9 @@ def test_settings() -> Settings:
         app_env="test",
         auth_mode="supabase",
         dev_jwt_secret="kaionex-test-secret-key-32-bytes-long!!",
+        studio_storage_backend="sqlite",
         subscription_backend="memory",
+        supabase_secret_key="",
         ocr_printed_backend="rapidocr",
         ocr_use_gpu=False,
         normal_plan_monthly_limit=3,
@@ -82,16 +84,22 @@ def mint_test_jwt(
     email: str = "customer@example.com",
     plan: str | None = None,
     pilot: bool = False,
+    studio_role: str | None = None,
+    spoofed_user_metadata_role: str | None = None,
 ) -> str:
     app_meta = {}
     if plan:
         app_meta["subscription_plan"] = plan
     if pilot:
         app_meta["kaionex_pilot_pro"] = True
+    if studio_role:
+        app_meta["kaionex_studio_role"] = studio_role
     payload = {
         "sub": user_id,
         "email": email,
         "role": "authenticated",
         "app_metadata": app_meta,
     }
+    if spoofed_user_metadata_role:
+        payload["user_metadata"] = {"kaionex_studio_role": spoofed_user_metadata_role}
     return jwt.encode(payload, secret, algorithm="HS256")

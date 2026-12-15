@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Literal
 
 from app.core.config import Settings
-from app.core.exceptions import PlanUpgradeRequiredError, QuotaExceededError
+from app.core.exceptions import IdempotencyConflictError, PlanUpgradeRequiredError, QuotaExceededError
 from app.schemas.common import SubscriptionUsageInfo
 from app.security.auth import AuthenticatedUser
 
@@ -45,18 +45,28 @@ def next_reset_date_iso() -> str:
 class SubscriptionManager:
     """Tracks user subscription plans, monthly OCR scan quotas, and idempotent retries."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, *, supabase_client=None) -> None:
         self.settings = settings
         self._lock = threading.Lock()
         self._mem_plans: dict[str, PlanName] = {}
         self._mem_usage: dict[tuple[str, str], int] = {}
-        self._mem_idempotency: dict[tuple[str, str], str] = {}
+        self._mem_idempotency: dict[tuple[str, str], tuple[str, str]] = {}
         self._db_path: Path | None = None
+        self._sb_client = supabase_client
 
         if self.settings.subscription_backend == "sqlite":
             self._db_path = Path(self.settings.subscription_db_path)
             self._db_path.parent.mkdir(parents=True, exist_ok=True)
             self._init_sqlite()
+        elif self.settings.subscription_backend == "supabase" and self._sb_client is None:
+            if self.settings.supabase_secret_key:
+                from app.services.supabase_studio import SupabaseRestClient
+
+                self._sb_client = SupabaseRestClient(
+                    supabase_url=self.settings.supabase_url,
+                    api_key=self.settings.supabase_secret_key,
+                    storage_bucket=self.settings.supabase_storage_bucket,
+                )
 
     def _init_sqlite(self) -> None:
         assert self._db_path is not None
@@ -86,11 +96,15 @@ class SubscriptionManager:
                     user_id TEXT NOT NULL,
                     idempotency_key TEXT NOT NULL,
                     billing_period TEXT NOT NULL,
+                    request_hash TEXT NOT NULL DEFAULT '',
                     created_at TEXT NOT NULL,
                     PRIMARY KEY (user_id, idempotency_key)
                 )
                 """
             )
+            cols = {row[1] for row in conn.execute("PRAGMA table_info(idempotency_keys)").fetchall()}
+            if "request_hash" not in cols:
+                conn.execute("ALTER TABLE idempotency_keys ADD COLUMN request_hash TEXT NOT NULL DEFAULT ''")
             conn.commit()
 
     def set_user_plan(self, user_id: str, plan: PlanName) -> None:
@@ -131,7 +145,14 @@ class SubscriptionManager:
             return user.plan_claim, False  # type: ignore[return-value]
 
         with self._lock:
-            if self._db_path is not None:
+            if self._sb_client is not None:
+                rows = self._sb_client.select(
+                    "ocr_subscriptions",
+                    {"user_id": f"eq.{user.user_id}", "select": "plan,is_pilot_complimentary,status"},
+                )
+                if rows and rows[0].get("status") == "active" and rows[0].get("plan") in {"normal", "pro"}:
+                    return rows[0]["plan"], bool(rows[0].get("is_pilot_complimentary", False))
+            elif self._db_path is not None:
                 with sqlite3.connect(self._db_path) as conn:
                     row = conn.execute(
                         "SELECT plan FROM user_plans WHERE user_id = ?",
@@ -179,24 +200,67 @@ class SubscriptionManager:
         *,
         feature: str = "basic_scan",
         idempotency_key: str | None = None,
+        request_hash: str | None = None,
     ) -> SubscriptionUsageInfo:
-        """Atomically verify feature access and deduct 1 scan unless idempotency_key already processed."""
+        """Atomically verify feature access and deduct 1 scan unless exact payload retry matches idempotency_key."""
         plan, is_pilot = self.check_feature_entitlement(user, feature)
         period = current_billing_period()
         limit = self.monthly_limit_for_plan(plan)
+        norm_key = idempotency_key.strip() if idempotency_key and idempotency_key.strip() else None
+        norm_hash = (request_hash or "").strip()
+
+        # In Supabase mode, delegate to the transactional Postgres RPC `ocr_consume_scan_quota`
+        # so row locking, idempotency payload hash verification, and quota increment occur atomically.
+        if self._sb_client is not None:
+            rpc_result = self._sb_client.rpc(
+                "ocr_consume_scan_quota",
+                {
+                    "p_user_id": user.user_id,
+                    "p_billing_period": period,
+                    "p_monthly_limit": limit,
+                    "p_idempotency_key": norm_key,
+                    "p_request_hash": norm_hash,
+                },
+            )
+            row = rpc_result[0] if isinstance(rpc_result, list) and rpc_result else rpc_result
+            if not isinstance(row, dict):
+                raise RuntimeError("Unexpected response from ocr_consume_scan_quota RPC.")
+            if bool(row.get("conflict", False)):
+                raise IdempotencyConflictError(norm_key or "")
+            used_count = int(row["scans_used"])
+            if not bool(row["allowed"]):
+                raise QuotaExceededError(
+                    plan=plan,
+                    used=used_count,
+                    limit=limit,
+                    reset_date=next_reset_date_iso(),
+                )
+            return SubscriptionUsageInfo(
+                plan=plan,
+                is_pilot_complimentary=is_pilot,
+                used_this_month=used_count,
+                monthly_limit=int(row.get("monthly_limit", limit)),
+                remaining=int(row.get("remaining", max(0, limit - used_count))),
+                billing_period=period,
+                idempotent_replay=bool(row.get("idempotent_replay", False)),
+            )
 
         with self._lock:
-            if idempotency_key and self._has_idempotency_key(user.user_id, idempotency_key):
-                used = self._read_usage_unlocked(user.user_id, period)
-                return SubscriptionUsageInfo(
-                    plan=plan,
-                    is_pilot_complimentary=is_pilot,
-                    used_this_month=used,
-                    monthly_limit=limit,
-                    remaining=max(0, limit - used),
-                    billing_period=period,
-                    idempotent_replay=True,
-                )
+            if norm_key:
+                existing_hash = self._get_idempotency_hash(user.user_id, norm_key)
+                if existing_hash is not None:
+                    if existing_hash != norm_hash:
+                        raise IdempotencyConflictError(norm_key)
+                    used = self._read_usage_unlocked(user.user_id, period)
+                    return SubscriptionUsageInfo(
+                        plan=plan,
+                        is_pilot_complimentary=is_pilot,
+                        used_this_month=used,
+                        monthly_limit=limit,
+                        remaining=max(0, limit - used),
+                        billing_period=period,
+                        idempotent_replay=True,
+                    )
 
             used = self._read_usage_unlocked(user.user_id, period)
             if used >= limit:
@@ -209,8 +273,8 @@ class SubscriptionManager:
 
             new_used = used + 1
             self._write_usage_unlocked(user.user_id, period, new_used)
-            if idempotency_key:
-                self._record_idempotency_key(user.user_id, idempotency_key, period)
+            if norm_key:
+                self._record_idempotency_key(user.user_id, norm_key, period, norm_hash)
 
         return SubscriptionUsageInfo(
             plan=plan,
@@ -227,6 +291,12 @@ class SubscriptionManager:
             return self._read_usage_unlocked(user_id, period)
 
     def _read_usage_unlocked(self, user_id: str, period: str) -> int:
+        if self._sb_client is not None:
+            rows = self._sb_client.select(
+                "ocr_monthly_usage",
+                {"user_id": f"eq.{user_id}", "billing_period": f"eq.{period}", "select": "scans_used"},
+            )
+            return int(rows[0]["scans_used"]) if rows else 0
         if self._db_path is not None:
             with sqlite3.connect(self._db_path) as conn:
                 row = conn.execute(
@@ -237,6 +307,14 @@ class SubscriptionManager:
         return self._mem_usage.get((user_id, period), 0)
 
     def _write_usage_unlocked(self, user_id: str, period: str, count: int) -> None:
+        if self._sb_client is not None:
+            self._sb_client.insert(
+                "ocr_monthly_usage",
+                {"user_id": user_id, "billing_period": period, "scans_used": count},
+                upsert=True,
+                on_conflict="user_id,billing_period",
+            )
+            return
         if self._db_path is not None:
             with sqlite3.connect(self._db_path) as conn:
                 conn.execute(
@@ -248,24 +326,39 @@ class SubscriptionManager:
         else:
             self._mem_usage[(user_id, period)] = count
 
-    def _has_idempotency_key(self, user_id: str, key: str) -> bool:
+    def _get_idempotency_hash(self, user_id: str, key: str) -> str | None:
+        if self._sb_client is not None:
+            rows = self._sb_client.select(
+                "ocr_idempotency_keys",
+                {"user_id": f"eq.{user_id}", "idempotency_key": f"eq.{key}", "select": "request_hash"},
+            )
+            return str(rows[0].get("request_hash", "")) if rows else None
         if self._db_path is not None:
             with sqlite3.connect(self._db_path) as conn:
                 row = conn.execute(
-                    "SELECT 1 FROM idempotency_keys WHERE user_id = ? AND idempotency_key = ?",
+                    "SELECT request_hash FROM idempotency_keys WHERE user_id = ? AND idempotency_key = ?",
                     (user_id, key),
                 ).fetchone()
-                return row is not None
-        return (user_id, key) in self._mem_idempotency
+                return str(row[0]) if row is not None else None
+        entry = self._mem_idempotency.get((user_id, key))
+        return entry[1] if entry is not None else None
 
-    def _record_idempotency_key(self, user_id: str, key: str, period: str) -> None:
+    def _record_idempotency_key(self, user_id: str, key: str, period: str, request_hash: str) -> None:
+        if self._sb_client is not None:
+            self._sb_client.insert(
+                "ocr_idempotency_keys",
+                {"user_id": user_id, "idempotency_key": key, "billing_period": period, "request_hash": request_hash},
+                upsert=True,
+                on_conflict="user_id,idempotency_key",
+            )
+            return
         if self._db_path is not None:
             with sqlite3.connect(self._db_path) as conn:
                 conn.execute(
-                    "INSERT OR IGNORE INTO idempotency_keys (user_id, idempotency_key, billing_period, created_at) "
-                    "VALUES (?, ?, ?, ?)",
-                    (user_id, key, period, datetime.now(timezone.utc).isoformat()),
+                    "INSERT OR IGNORE INTO idempotency_keys (user_id, idempotency_key, billing_period, request_hash, created_at) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    (user_id, key, period, request_hash, datetime.now(timezone.utc).isoformat()),
                 )
                 conn.commit()
         else:
-            self._mem_idempotency[(user_id, key)] = period
+            self._mem_idempotency[(user_id, key)] = (period, request_hash)
