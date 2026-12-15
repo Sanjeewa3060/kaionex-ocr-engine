@@ -3,14 +3,28 @@
 -- Target Supabase Project: ndtfxrizvovmupneolsa (ap-southeast-1, Postgres 17)
 --
 -- IMPORTANT: Review and approve before applying to production.
--- Security & Postgres Best Practices applied:
---   - UUID primary keys + timestamptz + numeric(12,2) for monetary totals
---   - Explicit foreign key indexes on all FK columns
---   - RLS enabled on every table in public schema
---   - No reliance on editable raw_user_meta_data / user_metadata
---   - No public SECURITY DEFINER functions
---   - Zero raw financial text stored without explicit training consent
+-- Audit & Security Hardening Checklist:
+--   [x] All tables use `create table if not exists` (safe against reruns)
+--   [x] All table names prefixed with `ocr_*` to avoid conflicts with KAIONEX Wallet tables
+--   [x] UUID primary keys, timestamptz timestamps, numeric(12,2) monetary values
+--   [x] Explicit indexes on all foreign key & common query columns
+--   [x] Explicit `chk_real_doc_requires_consent` DB constraint for real training docs
+--   [x] SECURITY INVOKER trigger function with locked `search_path = ''`
+--   [x] Zero raw financial document text stored in `ocr_document_metadata` or `ocr_audit_logs`
 -- ============================================================================
+
+-- Shared updated_at trigger helper (SECURITY INVOKER + fixed search_path per Supabase advisors)
+create or replace function public.ocr_set_updated_at()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+    new.updated_at := now();
+    return new;
+end;
+$$;
 
 -- 1. OCR Document Processing Metadata (privacy-preserving: NO raw image or sensitive text stored)
 create table if not exists public.ocr_document_metadata (
@@ -52,6 +66,8 @@ create table if not exists public.ocr_datasets (
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now()
 );
+create index if not exists idx_ocr_datasets_created_by
+    on public.ocr_datasets (created_by);
 
 create table if not exists public.ocr_dataset_samples (
     id uuid primary key default gen_random_uuid(),
@@ -68,14 +84,16 @@ create table if not exists public.ocr_dataset_samples (
     consent_granted boolean not null default false,
     constraint chk_real_doc_requires_consent check (consent_source = 'synthetic' or consent_granted = true),
     split text not null default 'unassigned' check (split in ('unassigned', 'train', 'val', 'test')),
-    image_width integer not null default 0,
-    image_height integer not null default 0,
+    image_width integer not null default 0 check (image_width >= 0),
+    image_height integer not null default 0 check (image_height >= 0),
     uploaded_by uuid references auth.users(id) on delete set null,
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now()
 );
 create index if not exists idx_ocr_dataset_samples_dataset_id
     on public.ocr_dataset_samples (dataset_id);
+create index if not exists idx_ocr_dataset_samples_uploaded_by
+    on public.ocr_dataset_samples (uploaded_by);
 create index if not exists idx_ocr_dataset_samples_writer_split
     on public.ocr_dataset_samples (anonymous_writer_id, split);
 
@@ -93,14 +111,20 @@ create table if not exists public.ocr_annotations (
     verified_by uuid references auth.users(id) on delete set null,
     verified_at timestamptz,
     created_at timestamptz not null default now(),
-    updated_at timestamptz not null default now()
+    updated_at timestamptz not null default now(),
+    constraint chk_approved_requires_verifier check (
+        annotation_status <> 'approved_ground_truth'
+        or (verified_by is not null and verified_at is not null and length(trim(ground_truth_text)) > 0)
+    )
 );
 create index if not exists idx_ocr_annotations_sample_id
     on public.ocr_annotations (sample_id);
+create index if not exists idx_ocr_annotations_verified_by
+    on public.ocr_annotations (verified_by);
 create index if not exists idx_ocr_annotations_status
     on public.ocr_annotations (annotation_status);
 
--- 4. Model Versions Registry (separate tracking for printed, handwriting, and classifier models)
+-- 4. Model Versions Registry (separate tracking for printed, handwriting, classifier, and extractor)
 create table if not exists public.ocr_model_versions (
     id uuid primary key default gen_random_uuid(),
     component text not null check (component in ('printed_ocr', 'handwriting_ocr', 'classifier', 'extractor')),
@@ -138,6 +162,8 @@ create table if not exists public.ocr_evaluation_runs (
 );
 create index if not exists idx_ocr_eval_runs_model_version
     on public.ocr_evaluation_runs (model_version_id, created_at desc);
+create index if not exists idx_ocr_eval_runs_created_by
+    on public.ocr_evaluation_runs (created_by);
 
 -- 6. Subscription Entitlements (Normal: 3 scans/mo, Pro: 50 scans/mo + pilot complimentary)
 create table if not exists public.ocr_subscriptions (
@@ -181,3 +207,29 @@ create table if not exists public.ocr_audit_logs (
 );
 create index if not exists idx_ocr_audit_logs_actor_created
     on public.ocr_audit_logs (actor_user_id, created_at desc);
+
+-- Attach updated_at triggers safely (drop + recreate for idempotency)
+drop trigger if exists trg_ocr_datasets_updated_at on public.ocr_datasets;
+create trigger trg_ocr_datasets_updated_at
+    before update on public.ocr_datasets
+    for each row execute function public.ocr_set_updated_at();
+
+drop trigger if exists trg_ocr_dataset_samples_updated_at on public.ocr_dataset_samples;
+create trigger trg_ocr_dataset_samples_updated_at
+    before update on public.ocr_dataset_samples
+    for each row execute function public.ocr_set_updated_at();
+
+drop trigger if exists trg_ocr_annotations_updated_at on public.ocr_annotations;
+create trigger trg_ocr_annotations_updated_at
+    before update on public.ocr_annotations
+    for each row execute function public.ocr_set_updated_at();
+
+drop trigger if exists trg_ocr_subscriptions_updated_at on public.ocr_subscriptions;
+create trigger trg_ocr_subscriptions_updated_at
+    before update on public.ocr_subscriptions
+    for each row execute function public.ocr_set_updated_at();
+
+drop trigger if exists trg_ocr_monthly_usage_updated_at on public.ocr_monthly_usage;
+create trigger trg_ocr_monthly_usage_updated_at
+    before update on public.ocr_monthly_usage
+    for each row execute function public.ocr_set_updated_at();
