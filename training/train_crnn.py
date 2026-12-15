@@ -155,6 +155,7 @@ def train_crnn(config: CRNNTrainingConfig) -> dict[str, object]:
         "vocab_coverage_ratio": coverage.coverage_ratio,
         "missing_characters": coverage.missing_characters,
         "best_val_cer": round(best_val_cer, 5),
+        "best_checkpoint": str(config.output_dir / "best_crnn.pt"),
         "stopped_early": stopped_early,
         "epochs_completed": len(history),
         "history": history,

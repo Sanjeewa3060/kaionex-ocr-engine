@@ -42,20 +42,34 @@ Collect real, authorized, anonymized, or synthetic Sri Lankan documents using **
 
 ---
 
-## 3. Step-by-Step Studio-to-Training Pipeline
+## 3. Step-by-Step Studio-to-Training Pipeline (v0.3.0 CLI Tooling)
 
-1. **Capture & Test** in OCR Studio (`OCR Testing` tab): Upload mobile photos (varied lighting, slight creases, faded thermal ink).
-2. **Human Verification & Correction**: Correct every misrecognized Tamil/Sinhala/English character and financial field, check **Human Verified** + **Explicit Consent**, and click **Export Approved Annotation**.
-3. **Bounding Box Refinement** (`Annotations` tab): Draw or refine tight line-level boxes (`text_line`, `handwritten_line`, `total_amount`, `ticket_fare`, `date`) and approve ground truth.
-4. **Leakage-Free Splitting** (`Datasets` tab -> **Generate Leakage-Free Splits**): Enforces disjoint `writer_id` across `train (75%) / val (15%) / test (10%)` with `leakage_verified = true`.
-5. **Export Training Bundle** (`Datasets` tab -> **Export Approved**):
-   - Choose `JSONL Manifest` for `training/preprocess_dataset.py` -> CRNN/TrOCR Colab notebooks (`01`–`04`).
-   - Choose `PaddleOCR rec_gt` for `notebooks/05_printed_financial_paddleocr_colab.ipynb`.
-   - Choose `Label Studio JSON` for batch team annotation review.
-6. **GPU Training (Requires Explicit Approval Before Starting)**:
-   - Upload exported private bundle to encrypted Google Drive.
-   - Run notebooks in order: `04` (numerical amounts) -> `01` (Tamil CRNN) -> `02` (Sinhala CRNN) -> `03` (English TrOCR/CRNN) -> `05` (PaddleOCR printed).
-7. **Promotion Quality Gates (v0.3.0 Release Criteria)**:
+1. **Bootstrap & Verify Training Pipeline Locally (Synthetic Tamil/Sinhala/English/Numeric)**:
+   ```powershell
+   # Generate writer-disjoint synthetic line crops (gitignored under tmp/)
+   python -m training.synthetic_corpus --output-dir tmp/v030_synthetic_corpus --samples-per-track 24
+
+   # Audit leakage, SHA-256 duplicates, consent, and Unicode NFC vocab coverage
+   python -m training.dataset_auditor --splits-dir tmp/v030_synthetic_corpus/splits
+   ```
+   > Synthetic corpora pass pipeline smoke checks (`ready_for_synthetic_pipeline_smoke: true`) while honestly reporting `ready_for_production_gpu_training: false` until real human-collected Sri Lankan datasets meet minimum thresholds.
+
+2. **Collect, Annotate & Independently Approve Real Sri Lankan Documents in OCR Studio (`http://localhost:5173`)**:
+   - Sign in as `annotator` (or `admin`): upload consented mobile photos (varied lighting, slight creases, faded thermal ink) with anonymous `writer_id` (`writer_ta_001`, `merchant_cargills_03`, `template_sltb_138`).
+   - Draw tight line-level bounding boxes in **Annotations** (`text_line`, `handwritten_line`, `total_amount`, `ticket_fare`, `date`) and save UTF-8 NFC draft transcriptions (`in_review`).
+   - Sign in as an independent `reviewer` (or `admin`): verify and click **Approve Ground Truth** (`POST /api/v1/studio/datasets/{sample_id}/review`).
+
+3. **Export Audited Training Bundle Directly from Live Supabase (`omioybukqgnhvgbnompt`)**:
+   ```powershell
+   python training/export_supabase_bundle.py --output-dir tmp/v030_training_bundles/v0.3.0 --dataset-version 0.3.0
+   ```
+   - Exports **only** `approved_ground_truth` rows with valid DB consent, downloads private images from `ocr-training-datasets` into gitignored `tmp/`, crops line boxes, builds writer-disjoint `train`/`val`/`test` JSONL manifests, generates the PaddleOCR custom multilingual dictionary + YAML bundle, and writes `readiness_report.json`.
+
+4. **GPU Training (Requires Explicit Approval Before Starting)**:
+   - Upload the audited private bundle to encrypted Google Drive.
+   - Run Colab notebooks in order: `04` (numerical amounts) → `01` (Tamil CRNN) → `02` (Sinhala CRNN) → `03` (English TrOCR/CRNN) → `05` (PaddleOCR printed).
+
+5. **Promotion Quality Gates (v0.3.0 Release Criteria)**:
    - Printed English/Tamil/Sinhala: Exact Amount Accuracy >= 92%, Field F1 >= 0.90 on held-out merchants.
    - Bus/Railway Tickets: Fare Accuracy >= 90% on faded thermal tickets.
    - Handwritten Tamil/Sinhala/English: CER <= 0.15, Exact Amount Accuracy >= 88% on unseen writers.

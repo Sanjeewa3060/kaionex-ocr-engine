@@ -2,6 +2,14 @@
 
 All notable changes to **KAIONEX OCR Engine** are documented in this file.
 
+## [0.3.0-dev] — 2026-12-15 (branch `feature/multilingual-dataset-v0.3.0`)
+
+### Added
+- **Sri Lankan Multilingual Synthetic Line Corpus Bootstrapper (`training/synthetic_corpus.py`)**: Generates writer-disjoint synthetic Tamil, Sinhala, English, and Numerical Amount text-line crops using system Unicode fonts (`Nirmala.ttc` / Noto Tamil & Sinhala) with realistic document degradations and 100% `MultilingualVocab` NFC coverage.
+- **Pre-Training Governance & Readiness Auditor (`training/dataset_auditor.py`)**: Audits `train`/`val`/`test` manifests for writer/merchant group leakage, SHA-256 duplicate image leakage, explicit consent, `approved_ground_truth` status, Unicode NFC & per-language character coverage, and honest production GPU training readiness gates.
+- **Live Supabase-to-Training-Bundle Exporter (`training/export_supabase_bundle.py`)**: Securely exports only approved, consented ground-truth annotations and private images from `omioybukqgnhvgbnompt` into gitignored CRNN JSONL + PaddleOCR (`kaionex_ta_si_en_dict.txt` + YAML) bundles with automated readiness auditing.
+- **End-to-End Training Pipeline Smoke Tests (`tests/test_v030_dataset_and_training.py`)**: Verifies multilingual corpus generation, leakage/consent auditing, 2-epoch CPU `MultilingualCRNN` + CTC training, ONNX Runtime numerical parity (`onnx_verified: True`), PaddleOCR bundle generation, and Supabase export filtering (**37/37 pytest passing**).
+
 ## [0.2.1] — 2026-12-15 (branch `feature/ocr-studio-v0.2.0`)
 
 ### Security & Live Supabase Integration
