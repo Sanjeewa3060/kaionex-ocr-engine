@@ -10,6 +10,7 @@ from app.security.rate_limiter import SlidingWindowRateLimiter
 from app.security.subscriptions import SubscriptionManager
 from app.services.job_store import AsyncJobStore
 from app.services.pipeline import OCRDocumentPipeline
+from app.services.studio_store import StudioDatasetStore
 from models.registry import ModelRegistry, get_model_registry
 
 
@@ -66,6 +67,15 @@ def get_ocr_pipeline(request: Request) -> OCRDocumentPipeline:
         pipeline = OCRDocumentPipeline(get_registry(request))
         request.app.state.ocr_pipeline = pipeline
     return pipeline
+
+
+def get_studio_store(request: Request) -> StudioDatasetStore:
+    store = getattr(request.app.state, "studio_store", None)
+    if store is None:
+        settings = get_app_settings(request)
+        store = StudioDatasetStore(root_dir=settings.studio_data_dir)
+        request.app.state.studio_store = store
+    return store
 
 
 async def require_authenticated_user(

@@ -1,9 +1,9 @@
-# Evaluation Report — KAIONEX OCR Engine (v0.1.0)
+# Evaluation Report — KAIONEX OCR Engine (v0.2.0)
 
 **Evaluation Date**: 2026-12-15  
 **Environment**: Windows x64 CPU (Python 3.12.10, `rapidocr_onnx` PP-OCRv4 CPU baseline, `onnxruntime 1.32.0`, `torch 2.10.0`, `opencv-python-headless 5.1.0`)  
-**Benchmark Script**: `python -m evaluation.benchmark --manifest tmp/synthetic_samples/manifest.jsonl`  
-**Important Disclosure**: All measurements below are **real, unfabricated baseline measurements** executed on a 7-document synthetic Sri Lankan smoke-benchmark suite (`scripts/generate_synthetic_samples.py`). Real-world production evaluation on a writer-disjoint, merchant-disjoint dataset of Sri Lankan mobile photos (including Tamil and Sinhala handwriting) is pending Phase 2–3 dataset collection and fine-tuning.
+**Benchmark Script**: `python -m evaluation.benchmark --manifest tmp/synthetic_samples/manifest.jsonl --output tmp/benchmark_report.json`  
+**Transparency Disclosure**: Measurements below are **real, unfabricated baseline measurements** executed on an expanded 11-document multilingual synthetic Sri Lankan suite (`scripts/generate_synthetic_samples.py`) separating **Printed English**, **Printed Tamil**, **Printed Sinhala**, and **Handwritten English/Tamil/Sinhala**. No real confidential user documents were committed to Git. Production evaluation on a writer-disjoint real mobile photo corpus will be recorded after Phase 2–3 dataset collection and GPU training.
 
 ---
 
@@ -13,37 +13,38 @@
 - **Handwriting OCR Subsystem**: `crnn_ctc (untrained-crnn-ctc-v0.1.0)` — `handwriting_validated_for_production: false`
 - **Classifier**: `classifier-multilingual-v0.1.0`
 - **Extractors**: `extractors-lk-v0.1.0`
-- **Process Memory (RSS)**: `297.79 MB` before benchmark -> `264.39 MB` after benchmark
+- **Process Memory (RSS)**: `296.69 MB` before benchmark -> `288.73 MB` after benchmark
 
 ---
 
-## 2. Overall Summary (Synthetic Smoke Benchmark, n = 7)
+## 2. Overall Summary (11-Document Multilingual Suite)
 
 | Metric | Measured Value |
 | :--- | :---: |
-| Sample Count | 7 |
-| Mean Character Error Rate (CER) | `0.2049` |
-| Mean Word Error Rate (WER) | `0.5810` |
-| Document Classification Accuracy | `85.71%` (6 / 7) |
-| Exact Amount Accuracy | `85.71%` (6 / 7) |
-| Exact Date Accuracy | `100.00%` (6 / 6 dated docs) |
+| Sample Count | 11 |
+| Mean Character Error Rate (CER) | `0.2860` |
+| Mean Word Error Rate (WER) | `0.6350` |
+| Document Classification Accuracy | `63.64%` (7 / 11) |
+| Exact Amount Accuracy | `63.64%` (7 / 11) |
+| Exact Date Accuracy | `75.00%` (6 / 8 dated docs) |
 | Field Extraction Precision | `1.0000` |
-| Field Extraction Recall | `0.9474` |
-| Field Extraction F1-Score | `0.9730` |
-| Mean CPU Inference Latency | `2,966.60 ms` |
-| P95 CPU Inference Latency | `3,320.25 ms` |
+| Field Extraction Recall | `0.7600` |
+| Field Extraction F1-Score | `0.8636` |
+| Mean CPU Inference Latency | `2,758.15 ms` |
+| P95 CPU Inference Latency | `4,249.71 ms` |
 
 ---
 
-## 3. Breakdown by Language
+## 3. Separate Breakdown: Printed vs. Handwritten & by Language
 
-| Language | Samples | Mean CER | Mean WER | Doc Class Acc | Exact Amount Acc | Exact Date Acc | Field Precision | Field Recall | Field F1 | Mean Latency (ms) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **English (`en`)** | 6 | `0.1224` | `0.5111` | `100.0%` | `100.0%` | `100.0%` | `1.0000` | `1.0000` | `1.0000` | `3,049.67` |
-| **Tamil (`ta`)** *(stock EN/CJK ONNX baseline, pre-finetuning)* | 1 | `0.7000` | `1.0000` | `0.0%` | `0.0%` | `N/A` | `0.0000` | `0.0000` | `0.0000` | `2,468.15` |
-| **Sinhala (`si`)** *(not yet fine-tuned)* | 0 (image) / unit-tested parser | *Pending custom training* | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* |
-
-> **Key Finding (Empirical Validation of Project Premise)**: Stock pretrained English/CJK PP-OCRv4 ONNX models achieve **100% classification, 100% exact amount, and 100% exact date accuracy** on printed English Sri Lankan receipts, SLTB bus tickets, railway tickets, fuel receipts, CEB electricity bills, and Commercial Bank credit card statements — while failing (`CER = 0.70`, `F1 = 0.00`, honestly flagged with `overall_confidence = 0.284` and `needs_user_review = true`) on Tamil script images. This confirms the engineering necessity of Phase 2–3 custom training (`training/train_crnn.py`, `training/finetune_paddle.py`) on annotated Sri Lankan Tamil and Sinhala datasets.
+| Script & Language Slice | Samples | Mean CER | Mean WER | Doc Class Acc | Exact Amount Acc | Exact Date Acc | Field F1 | Mean Latency (ms) | Status |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **Printed English (`printed_en`)** | 6 | `0.1224` | `0.5111` | `100.0%` | `100.0%` | `100.0%` | `1.0000` | `3,280.56` | Baseline Ready |
+| **Printed Tamil (`printed_ta`)** *(stock EN/CJK ONNX baseline)* | 1 | `0.5494` | `0.8571` | `0.0%` | `0.0%` | `0.0%` | `0.0000` | `3,219.08` | Needs PaddleOCR `ta` / Fine-tuning |
+| **Printed Sinhala (`printed_si`)** *(stock EN/CJK ONNX baseline)* | 1 | `0.5177` | `0.8667` | `0.0%` | `0.0%` | `0.0%` | `0.0000` | `2,046.20` | Needs Custom Sinhala Fine-tuning |
+| **Handwritten English (`handwritten_en`)** *(clean synthetic)* | 1 | `0.0448` | `0.3125` | `100.0%` | `100.0%` | `N/A` | `1.0000` | `1,127.35` | Needs Real Cursive TrOCR/CRNN Eval |
+| **Handwritten Tamil (`handwritten_ta`)** *(pre-training)* | 1 | `0.7000` | `1.0000` | `0.0%` | `0.0%` | `N/A` | `0.0000` | `2,220.57` | Custom CRNN Training Required |
+| **Handwritten Sinhala (`handwritten_si`)** *(pre-training)* | 1 | `0.6000` | `0.8823` | `0.0%` | `0.0%` | `N/A` | `0.0000` | `2,043.13` | Custom CRNN Training Required |
 
 ---
 
@@ -51,23 +52,18 @@
 
 | Document Type | Samples | Mean CER | Mean WER | Class Acc | Exact Amount | Exact Date | Field F1 | Mean Latency (ms) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `supermarket_receipt` (Cargills Food City) | 1 | `0.3866` | `0.1200` | `100%` | `100%` | `100%` | `1.0000` | `3,330.18` |
-| `bus_ticket` (SLTB Route 138) | 1 | `0.0238` | `0.1482` | `100%` | `100%` | `100%` | `1.0000` | `3,163.20` |
-| `railway_ticket` (Sri Lanka Railways) | 1 | `0.0633` | `0.6000` | `100%` | `100%` | `100%` | `1.0000` | `2,808.77` |
-| `fuel_receipt` (CEYPETCO) | 1 | `0.1127` | `0.8500` | `100%` | `100%` | `100%` | `1.0000` | `2,708.33` |
-| `electricity_bill` (CEB) | 1 | `0.0745` | `0.6923` | `100%` | `100%` | `100%` | `1.0000` | `3,297.08` |
-| `credit_card_statement` (Commercial Bank) | 1 | `0.0736` | `0.6562` | `100%` | `100%` | `100%` | `1.0000` | `2,990.47` |
-| `handwritten_expense_note` (Tamil, pre-training) | 1 | `0.7000` | `1.0000` | `0%` | `0%` | `N/A` | `0.0000` | `2,468.15` |
-
-*Note on `supermarket_receipt` CER (`0.3866`) and WER (`0.51–0.85`) despite `Field F1 = 1.0000`*: PP-OCRv4 intentionally ignores ASCII dashed divider rules (`--------------------------------`) and occasionally drops spaces between uppercase words (`COMMERCIALBANKOFCEYLON`). Our Sri Lankan domain extractors are hardened against collapsed OCR spacing and `O`/`0` confusion, achieving 100% field accuracy on the English suite.
+| `bus_ticket` (SLTB Route 138) | 1 | `0.0238` | `0.1482` | `100%` | `100%` | `100%` | `1.0000` | `2,759.52` |
+| `railway_ticket` (Sri Lanka Railways) | 1 | `0.0633` | `0.6000` | `100%` | `100%` | `100%` | `1.0000` | `2,535.93` |
+| `credit_card_statement` (Commercial Bank) | 1 | `0.0736` | `0.6562` | `100%` | `100%` | `100%` | `1.0000` | `3,328.90` |
+| `electricity_bill` (CEB) | 1 | `0.0745` | `0.6923` | `100%` | `100%` | `100%` | `1.0000` | `2,559.57` |
+| `fuel_receipt` (CEYPETCO) | 1 | `0.1127` | `0.8500` | `100%` | `100%` | `100%` | `1.0000` | `4,558.34` |
+| `supermarket_receipt` (EN + TA + SI) | 3 | `0.4846` | `0.6146` | `33.3%` | `33.3%` | `33.3%` | `0.6000` | `3,068.79` |
+| `handwritten_expense_note` (EN + TA + SI) | 3 | `0.4483` | `0.7316` | `33.3%` | `33.3%` | `N/A` | `0.5000` | `1,797.02` |
 
 ---
 
-## 5. Pretrained Baseline vs. Fine-Tuned Models Tracking Table
+## 5. Key Engineering Takeaways & Next Training Targets
 
-| Target Model | Pretrained Baseline Status | Fine-Tuned Status | Next Milestone |
-| :--- | :--- | :--- | :--- |
-| Printed English Receipts & Tickets (`rapidocr_onnx`) | Measured above (`Field F1 = 1.00` synthetic) | Baseline active | Evaluate on 200+ real Sri Lankan thermal receipts & SLTB tickets |
-| Printed Tamil (`paddleocr ta` -> fine-tuned) | Pretrained available; not yet evaluated on real local bills | Not yet fine-tuned | Annotate 500+ Tamil printed bills via Label Studio -> `training/finetune_paddle.py` |
-| Printed Sinhala (custom PP-OCR fine-tune) | Not bundled in stock PaddleOCR | Not yet fine-tuned | Annotate 500+ Sinhala printed bills -> `training/finetune_paddle.py` |
-| Handwritten Tamil / Sinhala / English (`MultilingualCRNN`) | Untrained (`v0.1.0`), 254-class NFC vocab verified 100% coverage, ONNX export verified | Not yet trained | Collect writer-disjoint handwriting corpus -> `notebooks/kaionex_handwriting_training_colab.ipynb` |
+1. **Printed English Baseline Strong (`Field F1 = 1.00`)**: Supermarket receipts, SLTB bus tickets, railway tickets, CEB electricity bills, CEYPETCO fuel receipts, and Commercial Bank statements all extract accurately on CPU without paid third-party OCR APIs.
+2. **Printed Tamil & Sinhala (`Field F1 = 0.00` on default EN/CJK ONNX weights)**: Confirms empirically that Sri Lankan Tamil and Sinhala printed bills require custom fine-tuning (`notebooks/05_printed_financial_paddleocr_colab.ipynb`) using datasets curated via KAIONEX OCR Studio.
+3. **Handwritten Tamil & Sinhala (`CER 0.60–0.70`, honestly flagged `needs_user_review: true`)**: Ready for writer-disjoint dataset collection in OCR Studio and GPU training via `notebooks/01_tamil_handwriting_crnn_colab.ipynb`, `02_sinhala_handwriting_crnn_colab.ipynb`, and `04_handwritten_numerical_amounts_colab.ipynb`.

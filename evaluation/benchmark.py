@@ -34,6 +34,7 @@ def run_benchmark(manifest_jsonl: Path, *, output_json: Path | None = None) -> d
     overall = BenchmarkBucket()
     by_doc_type: dict[str, BenchmarkBucket] = {}
     by_language: dict[str, BenchmarkBucket] = {}
+    by_script_and_language: dict[str, BenchmarkBucket] = {}
     sample_results: list[dict[str, Any]] = []
 
     with manifest_jsonl.open("r", encoding="utf-8") as fh:
@@ -52,6 +53,8 @@ def run_benchmark(manifest_jsonl: Path, *, output_json: Path | None = None) -> d
         exp_fields = row.get("fields", {})
         exp_langs = row.get("languages", ["en"])
         primary_lang = exp_langs[0] if exp_langs else "unknown"
+        exp_script = row.get("script_type", "printed")
+        script_lang_key = f"{exp_script}_{primary_lang}"
 
         cer = character_error_rate(exp_text, resp.original_recognized_text) if exp_text else 0.0
         wer = word_error_rate(exp_text, resp.original_recognized_text) if exp_text else 0.0
@@ -65,6 +68,7 @@ def run_benchmark(manifest_jsonl: Path, *, output_json: Path | None = None) -> d
             overall,
             by_doc_type.setdefault(exp_doc_type, BenchmarkBucket()),
             by_language.setdefault(primary_lang, BenchmarkBucket()),
+            by_script_and_language.setdefault(script_lang_key, BenchmarkBucket()),
         ]
         for bucket in buckets:
             bucket.sample_count += 1
@@ -114,6 +118,7 @@ def run_benchmark(manifest_jsonl: Path, *, output_json: Path | None = None) -> d
         "overall": overall.summarize(),
         "by_document_type": {k: v.summarize() for k, v in sorted(by_doc_type.items())},
         "by_language": {k: v.summarize() for k, v in sorted(by_language.items())},
+        "by_script_and_language": {k: v.summarize() for k, v in sorted(by_script_and_language.items())},
         "samples": sample_results,
     }
     if output_json:

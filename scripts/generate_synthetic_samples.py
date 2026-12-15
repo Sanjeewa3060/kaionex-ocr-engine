@@ -11,15 +11,16 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 
-def _load_font(size: int, *, tamil: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+def _load_font(size: int, *, indic: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     candidates = (
         [
             "C:/Windows/Fonts/nirmala.ttf",
             "C:/Windows/Fonts/Nirmala.ttf",
             "C:/Windows/Fonts/latha.ttf",
+            "C:/Windows/Fonts/iskpota.ttf",
             "/usr/share/fonts/truetype/noto/NotoSansTamil-Regular.ttf",
         ]
-        if tamil
+        if indic
         else [
             "C:/Windows/Fonts/consola.ttf",
             "C:/Windows/Fonts/cour.ttf",
@@ -46,12 +47,12 @@ def render_document_image(
     text_color: tuple[int, int, int] = (28, 28, 28),
     font_size: int = 26,
     line_spacing: int = 40,
-    tamil: bool = False,
+    indic: bool = False,
 ) -> Path:
     height = max(240, 80 + len(lines) * line_spacing)
     img = Image.new("RGB", (width, height), color=bg_color)
     draw = ImageDraw.Draw(img)
-    font = _load_font(font_size, tamil=tamil)
+    font = _load_font(font_size, indic=indic)
     y = 40
     for line in lines:
         draw.text((38, y), line, fill=text_color, font=font)
@@ -210,19 +211,96 @@ def generate_all_samples(output_dir: Path = Path("tmp/synthetic_samples")) -> Pa
             },
         },
         {
+            "sample_id": "syn_printed_tamil_bill_01",
+            "filename": "printed_tamil_shop_bill.png",
+            "document_type": "supermarket_receipt",
+            "languages": ["ta"],
+            "script_type": "printed",
+            "group_id": "merchant_tamil_01",
+            "indic": True,
+            "lines": [
+                "யாழ்ப்பாணம் ஸ்டோர்ஸ்",
+                "தேதி: 15/12/2026",
+                "அரிசி 5kg - 1250.00",
+                "பால் - 450.00",
+                "மொத்தம் ரூ. 1700.00",
+            ],
+            "fields": {
+                "transaction_date": "2026-12-15",
+                "total_amount": 1700.0,
+            },
+        },
+        {
+            "sample_id": "syn_printed_sinhala_bill_01",
+            "filename": "printed_sinhala_shop_bill.png",
+            "document_type": "supermarket_receipt",
+            "languages": ["si"],
+            "script_type": "printed",
+            "group_id": "merchant_sinhala_01",
+            "indic": True,
+            "lines": [
+                "ලංකා වෙළඳසැල",
+                "දිනය: 15/12/2026",
+                "සහල් 5kg - 1250.00",
+                "කිරි - 450.00",
+                "මුළු එකතුව රු. 1700.00",
+            ],
+            "fields": {
+                "transaction_date": "2026-12-15",
+                "total_amount": 1700.0,
+            },
+        },
+        {
             "sample_id": "syn_tamil_note_01",
             "filename": "tamil_expense_note.png",
             "document_type": "handwritten_expense_note",
             "languages": ["ta"],
             "script_type": "handwritten",
             "group_id": "writer_synthetic_ta_01",
-            "tamil": True,
+            "indic": True,
             "lines": [
                 "அரிசி – 1250",
                 "பால் – 450",
                 "மரக்கறி – 850",
                 "பஸ் கட்டணம் – 150",
                 "மொத்தம் – 2700",
+            ],
+            "fields": {
+                "total_amount": 2700.0,
+            },
+        },
+        {
+            "sample_id": "syn_sinhala_note_01",
+            "filename": "sinhala_expense_note.png",
+            "document_type": "handwritten_expense_note",
+            "languages": ["si"],
+            "script_type": "handwritten",
+            "group_id": "writer_synthetic_si_01",
+            "indic": True,
+            "lines": [
+                "සහල් - 1250",
+                "කිරි - 450",
+                "එළවළු - 850",
+                "බස් ගාස්තුව - 150",
+                "මුළු එකතුව - 2700",
+            ],
+            "fields": {
+                "total_amount": 2700.0,
+            },
+        },
+        {
+            "sample_id": "syn_english_note_01",
+            "filename": "english_expense_note.png",
+            "document_type": "handwritten_expense_note",
+            "languages": ["en"],
+            "script_type": "handwritten",
+            "group_id": "writer_synthetic_en_01",
+            "lines": [
+                "Rice - 1250",
+                "Milk - 450",
+                "Vegetables - 850",
+                "Bus fare - 150",
+                "Total - 2700",
             ],
             "fields": {
                 "total_amount": 2700.0,
@@ -238,7 +316,7 @@ def generate_all_samples(output_dir: Path = Path("tmp/synthetic_samples")) -> Pa
                 output_dir / item["filename"],
                 bg_color=item.get("bg_color", (248, 248, 244)),
                 text_color=item.get("text_color", (28, 28, 28)),
-                tamil=item.get("tamil", False),
+                indic=item.get("indic", False),
             )
             fh.write(
                 json.dumps(

@@ -2,6 +2,16 @@
 
 All notable changes to **KAIONEX OCR Engine** are documented in this file.
 
+## [0.2.0] — 2026-12-15 (branch `feature/ocr-studio-v0.2.0`)
+
+### Added
+- **KAIONEX OCR Studio (`studio/`)**: Professional React + Vite + TypeScript + Tailwind CSS dashboard styled with KAIONEX brand colors (`#00925F`, `#0C111D`, `#161D2B`) and full Light/Dark modes, implementing Overview, OCR Testing + Camera Capture, Preprocessing & Bounding Box Visualization, Manual Correction & Ground-Truth Export, Dataset Management, Interactive Annotation Canvas, Training Configuration, Model Evaluation Reports, REST API Playground, Model Version Management, and Settings.
+- **Figma Dashboard Design**: Created editable Dark Mode and Light Mode dashboard frames in Figma (`https://www.figma.com/design/lywpVRKZPu9Zw4pYhQNPxz`).
+- **Studio Backend APIs (`app/api/routes/studio.py`, `app/services/studio_store.py`)**: `/api/v1/studio/overview`, `/test-ocr` (with base64 original & preprocessed previews), `/corrections` (enforcing explicit human verification & consent), `/datasets` (CRUD, search/filter, SHA-256 duplicate detection, anonymous writer IDs, stats, leakage-free splitting, JSONL/Label Studio/PaddleOCR export), `/training/configs`, `/training/validate-config`, `/evaluations`, `/evaluations/run`, and `/models`.
+- **5 Executable Google Colab Training Notebooks (`notebooks/`)**: Dedicated notebooks for Tamil handwriting (`01`), Sinhala handwriting (`02`), English handwriting TrOCR/CRNN (`03`), handwritten numerical amounts (`04`), and printed Sri Lankan financial documents PaddleOCR (`05`), plus early stopping support in `training/train_crnn.py`.
+- **Supabase Migrations & Auth Investigation (`supabase/migrations/`, `docs/SUPABASE_INTEGRATION.md`)**: Root-caused the `28P01` DB password desync on `ndtfxrizvovmupneolsa` and prepared two RLS-hardened SQL migrations covering all 8 required domains plus the private `ocr-training-datasets` storage bucket (pending user approval before applying).
+- **Expanded Multilingual Evaluation & Tests**: Separate evaluation tracking for Printed English, Printed Tamil, Printed Sinhala, and Handwritten notes (`by_script_and_language`), plus `tests/test_studio_endpoints.py` (28/28 pytest tests passing) and `scripts/verify_studio_integration.py` live end-to-end Vite + FastAPI verifier.
+
 ## [0.1.0] — 2026-12-15
 
 ### Added

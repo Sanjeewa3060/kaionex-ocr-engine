@@ -23,6 +23,7 @@ class CRNNTrainingConfig:
     learning_rate: float = 1e-3
     weight_decay: float = 1e-4
     grad_clip_norm: float = 5.0
+    early_stopping_patience: int = 8
     num_workers: int = 0
     seed: int = 42
     augment_train: bool = True

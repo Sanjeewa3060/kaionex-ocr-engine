@@ -22,7 +22,7 @@ class Settings(BaseSettings):
 
     # Application metadata
     app_name: str = "KAIONEX OCR Engine"
-    app_version: str = "0.1.0"
+    app_version: str = "0.2.0"
     app_env: Literal["development", "staging", "production", "test"] = "development"
     debug: bool = False
     log_level: str = "INFO"
@@ -35,7 +35,8 @@ class Settings(BaseSettings):
     max_upload_size_mb: int = 10
     max_image_dimension: int = 6000
     min_image_dimension: int = 64
-    allowed_origins: str = "https://app.kaionex.lk"
+    allowed_origins: str = "https://app.kaionex.lk,http://localhost:5173,http://127.0.0.1:5173"
+    studio_data_dir: str = "tmp/studio_data"
 
     # Authentication (Supabase)
     auth_mode: Literal["supabase", "dev_bypass"] = "supabase"

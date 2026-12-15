@@ -10,8 +10,8 @@ This document honestly records current technical boundaries so KAIONEX Wallet, Q
    - Stock PP-OCRv4/v5 includes a pretrained Tamil printed model (`lang="ta"` in `PaddleOCREngine`), whereas **Sinhala printed text is not natively bundled in stock PaddleOCR** and requires fine-tuning via `training/finetune_paddle.py` on local Sri Lankan Sinhala document datasets.
 3. **PDF Multi-Page Uploads**:
    - `v0.1.0` validates and processes single-page image uploads (JPEG, PNG, WEBP, BMP, TIFF). Multi-page PDF bank/credit-card statement rasterization (via `pypdfium2`) is planned for Phase 4.
-4. **Supabase Database Live Migration Not Applied Automatically**:
-   - During initial workspace setup, Supabase MCP's `list_tables` returned a database authentication error (`28P01` on `supabase_read_only_user`), while project URL discovery succeeded (`https://ndtfxrizvovmupneolsa.supabase.co`).
-   - Therefore, `scripts/supabase_ocr_schema.sql` is provided for manual review and application by the project owner via the Supabase SQL Editor or authenticated CLI migration. Local SQLite/memory subscription persistence is active for immediate development and testing.
+4. **Supabase Database Live Migration Pending DB Password Re-Sync & Approval**:
+   - Investigation confirmed project `ndtfxrizvovmupneolsa` (`ap-southeast-1`, Postgres 17.12, `ACTIVE_HEALTHY`) returns `FATAL: 28P01` on both `supabase_read_only_user` and `postgres` via the Supabase Management SQL proxy.
+   - Complete RLS-hardened SQL migrations covering all 8 required domains plus the private `ocr-training-datasets` storage bucket are prepared in `supabase/migrations/` and documented in `docs/SUPABASE_INTEGRATION.md`. They will not be applied until the database password is reset in the Supabase Dashboard and you explicitly approve applying them.
 5. **Thermal Ticket Extreme Degradation**:
    - While `preprocessing/enhancement.py` includes thermal-fade LAB CLAHE + gamma recovery, severely sun-bleached or torn thermal tickets with missing ink may yield `null` fields and trigger `needs_user_review: true` (by design, the engine never invents unreadable fares or dates).

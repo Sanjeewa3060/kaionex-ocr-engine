@@ -1,0 +1,244 @@
+export type StudioTab =
+  | 'overview'
+  | 'ocr-test'
+  | 'datasets'
+  | 'annotations'
+  | 'training'
+  | 'evaluations'
+  | 'api-tester'
+  | 'models'
+  | 'settings';
+
+export type DatasetCategory =
+  | 'printed_receipts'
+  | 'transport_tickets'
+  | 'handwritten_tamil'
+  | 'handwritten_sinhala'
+  | 'handwritten_english'
+  | 'utility_and_statements';
+
+export interface StudioSettingsConfig {
+  apiBaseUrl: string;
+  authMode: 'dev_bypass' | 'bearer';
+  bearerToken: string;
+  devUserId: string;
+  devPlan: 'pro' | 'normal';
+}
+
+export interface BoundingBoxAnnotation {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  label: string;
+  transcription: string;
+  language: string;
+  script_type: string;
+}
+
+export interface OCRTextLine {
+  text: string;
+  confidence: number;
+  bbox: {
+    polygon: number[][];
+    x_min: number;
+    y_min: number;
+    x_max: number;
+    y_max: number;
+  };
+  script_type: string;
+  language: string;
+  engine: string;
+}
+
+export interface ExtractedField<T> {
+  value: T | null;
+  confidence: number;
+  source: string;
+  needs_review: boolean;
+  review_reason?: string | null;
+}
+
+export interface OCRScanResponse {
+  request_id: string;
+  status: string;
+  document_type: string;
+  document_type_confidence: number;
+  detected_languages: string[];
+  primary_language: string;
+  script_type: string;
+  quality: {
+    width: number;
+    height: number;
+    blur_score: number;
+    brightness: number;
+    contrast: number;
+    skew_angle_deg: number;
+    perspective_corrected: boolean;
+    is_thermal_or_faded: boolean;
+    overall_quality: 'good' | 'fair' | 'poor';
+    warnings: string[];
+  };
+  original_recognized_text: string;
+  text_lines: OCRTextLine[];
+  structured_summary: {
+    document_type: string;
+    merchant_name: ExtractedField<string>;
+    transaction_date: ExtractedField<string>;
+    invoice_number: ExtractedField<string>;
+    ticket_number: ExtractedField<string>;
+    subtotal: ExtractedField<number>;
+    tax: ExtractedField<number>;
+    discounts: ExtractedField<number>;
+    total_amount: ExtractedField<number>;
+    currency: ExtractedField<string>;
+    outstanding_balance: ExtractedField<number>;
+    minimum_payment: ExtractedField<number>;
+    statement_balance: ExtractedField<number>;
+    payment_due_date: ExtractedField<string>;
+    transport_route: ExtractedField<string>;
+  };
+  receipt?: {
+    items: Array<{
+      description: string;
+      quantity?: number | null;
+      unit_price?: number | null;
+      line_total?: number | null;
+      confidence: number;
+    }>;
+  } | null;
+  ticket?: {
+    ticket_subtype: string;
+    transport_operator: ExtractedField<string>;
+    route_number: ExtractedField<string>;
+    origin: ExtractedField<string>;
+    destination: ExtractedField<string>;
+    ticket_fare: ExtractedField<number>;
+  } | null;
+  handwritten_note?: {
+    entries: Array<{
+      line_index: number;
+      original_description: string;
+      translated_description?: string | null;
+      amount: number | null;
+      currency: string;
+      confidence: number;
+      suggested_category?: { category: string; subcategory?: string | null } | null;
+    }>;
+    total_line_detected: boolean;
+    computed_sum: number;
+    sum_matches_total: boolean | null;
+  } | null;
+  statement?: {
+    provider_or_bank: ExtractedField<string>;
+    account_number_masked: ExtractedField<string>;
+    payment_due_date: ExtractedField<string>;
+    minimum_payment: ExtractedField<number>;
+    statement_balance: ExtractedField<number>;
+    units_consumed: ExtractedField<number>;
+  } | null;
+  financial_validation: {
+    is_consistent: boolean;
+    computed_sum: number | null;
+    stated_total: number | null;
+    discrepancy: number | null;
+    checks_passed: string[];
+    warnings: string[];
+  };
+  suggested_category?: {
+    category: string;
+    subcategory?: string | null;
+    confidence: number;
+    source: string;
+  } | null;
+  overall_confidence: number;
+  needs_user_review: boolean;
+  review_reasons: string[];
+  processing_time_ms: number;
+  model_versions: {
+    api_version: string;
+    printed_ocr_engine: string;
+    printed_ocr_version: string;
+    handwriting_ocr_engine: string;
+    handwriting_ocr_version: string;
+    handwriting_validated_for_production: boolean;
+    classifier_version: string;
+    extractors_version: string;
+  };
+}
+
+export interface StudioOCRTestResponse {
+  scan: OCRScanResponse;
+  original_image_base64: string;
+  preprocessed_image_base64: string;
+  preprocessed_width: number;
+  preprocessed_height: number;
+  image_sha256: string;
+  duplicate_sample_id: string | null;
+}
+
+export interface DatasetSampleMetadata {
+  sample_id: string;
+  filename: string;
+  sha256: string;
+  category: DatasetCategory;
+  document_type: string;
+  languages: string[];
+  script_type: string;
+  writer_id: string;
+  consent_source: string;
+  consent_granted: boolean;
+  annotation_status: 'unverified_prediction' | 'in_review' | 'approved_ground_truth' | 'rejected';
+  ground_truth_text: string;
+  raw_ocr_prediction: string;
+  boxes: BoundingBoxAnnotation[];
+  financial_fields: Record<string, unknown>;
+  split: 'unassigned' | 'train' | 'val' | 'test';
+  created_at: string;
+  updated_at: string;
+  verified_by?: string | null;
+  verified_at?: string | null;
+  image_width: number;
+  image_height: number;
+}
+
+export interface DatasetSampleDetail extends DatasetSampleMetadata {
+  image_data_uri?: string | null;
+}
+
+export interface DatasetStatsResponse {
+  total_samples: number;
+  approved_ground_truth_count: number;
+  pending_review_count: number;
+  by_category: Record<string, number>;
+  by_language: Record<string, number>;
+  by_document_type: Record<string, number>;
+  by_split: Record<string, number>;
+  unique_writers: number;
+}
+
+export interface StudioOverviewResponse {
+  api_version: string;
+  studio_version: string;
+  printed_ocr_ready: boolean;
+  handwriting_validated: boolean;
+  dataset_stats: DatasetStatsResponse;
+  latest_evaluation: Record<string, any> | null;
+  colab_notebooks: Array<{
+    id: string;
+    title: string;
+    path: string;
+    architecture: string;
+    target_script: string;
+    status: string;
+  }>;
+  supabase_status: {
+    project_ref: string;
+    url: string;
+    migrations_prepared: boolean;
+    migrations_applied: boolean;
+    note: string;
+  };
+  recent_samples: DatasetSampleMetadata[];
+}

@@ -2,9 +2,9 @@
 
 **Independent Multilingual Financial Document Intelligence & REST API for Sri Lanka (Tamil, Sinhala, English | Default Currency: `LKR`)**
 
-- **Version**: `v0.1.0`
+- **Version**: `v0.2.0` (`feature/ocr-studio-v0.2.0`)
 - **Repository**: `kaionex-ocr-engine` (Private)
-- **Primary Client**: KAIONEX Wallet (React Native)
+- **Primary Client**: KAIONEX Wallet (React Native) & KAIONEX OCR Studio (React + Vite + Tailwind CSS)
 
 KAIONEX OCR Engine is an independently deployable Python FastAPI + Computer Vision + Deep Learning microservice designed to process Sri Lankan printed and handwritten financial documents without mandatory dependence on paid third-party OCR APIs.
 
@@ -42,16 +42,32 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 # http://localhost:8000/docs
 ```
 
-### Run Tests, Smoke Test, and Benchmark
+### Run KAIONEX OCR Studio (Web Dashboard)
 
 ```bash
-# Automated unit & live OCR API tests
+# Terminal 1: Start FastAPI (local Studio dev mode)
+set AUTH_MODE=dev_bypass
+uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+
+# Terminal 2: Start KAIONEX OCR Studio (http://localhost:5173)
+cd studio
+npm install
+npm run dev
+```
+
+### Run Tests, Live Studio Integration Check, and Benchmark
+
+```bash
+# Automated unit, live OCR API, and Studio tests (28 tests)
 python -m pytest -v
+
+# Verify live FastAPI + Vite OCR Studio integration end-to-end
+python scripts/verify_studio_integration.py
 
 # Generate synthetic Sri Lankan samples & run live HTTP smoke test
 python scripts/run_local_smoke_test.py
 
-# Run real evaluation benchmark (CER, WER, F1, latency, memory)
+# Run real multilingual evaluation benchmark (CER, WER, F1, latency, memory)
 python scripts/generate_synthetic_samples.py
 python -m evaluation.benchmark --manifest tmp/synthetic_samples/manifest.jsonl --output tmp/benchmark_report.json
 
@@ -97,3 +113,5 @@ kaionex-ocr-engine/
 - [docs/SECURITY.md](docs/SECURITY.md) — Supabase JWT auth, RLS, file hardening, and PII redaction
 - [docs/TEST_PLAN.md](docs/TEST_PLAN.md) — Automated test matrix and CI verification
 - [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) — Transparent current boundaries and Phase 2–5 roadmap gaps
+- [docs/OCR_STUDIO_GUIDE.md](docs/OCR_STUDIO_GUIDE.md) — KAIONEX OCR Studio setup, modules, and Figma design link
+- [docs/SUPABASE_INTEGRATION.md](docs/SUPABASE_INTEGRATION.md) — Supabase `28P01` investigation, RLS migrations, and private storage plan

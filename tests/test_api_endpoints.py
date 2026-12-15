@@ -19,7 +19,7 @@ def test_system_endpoints_and_openapi_swagger(api_client: TestClient):
 
     r_ver = api_client.get("/api/v1/model/version")
     assert r_ver.status_code == 200
-    assert r_ver.json()["api_version"] == "0.1.0"
+    assert r_ver.json()["api_version"] == "0.2.0"
 
     r_cap = api_client.get("/api/v1/capabilities")
     assert r_cap.status_code == 200
