@@ -3,7 +3,7 @@
   "info": {
     "title": "KAIONEX OCR Engine",
     "description": "Independent multilingual financial document intelligence and OCR REST API for Sri Lanka (Tamil, Sinhala, and English). Designed for secure integration with KAIONEX Wallet.",
-    "version": "0.2.0"
+    "version": "0.2.1"
   },
   "paths": {
     "/health": {
@@ -140,6 +140,22 @@
               ],
               "title": "X-Dev-Plan"
             }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
           }
         ],
         "responses": {
@@ -149,6 +165,165 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SubscriptionUsageInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/config": {
+      "get": {
+        "tags": [
+          "System & Metadata"
+        ],
+        "summary": "Public client authentication configuration (never exposes secret keys)",
+        "operationId": "get_public_auth_config_api_v1_auth_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "boolean"
+                      }
+                    ]
+                  },
+                  "type": "object",
+                  "title": "Response Get Public Auth Config Api V1 Auth Config Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "tags": [
+          "System & Metadata"
+        ],
+        "summary": "Return verified identity, server-side Studio RBAC role, and subscription tier for current JWT",
+        "operationId": "get_current_user_profile_api_v1_auth_me_get",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "title": "Response Get Current User Profile Api V1 Auth Me Get"
                 }
               }
             }
@@ -280,6 +455,22 @@
                 }
               ],
               "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
             }
           }
         ],
@@ -428,6 +619,22 @@
               ],
               "title": "X-Dev-Plan"
             }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
           }
         ],
         "requestBody": {
@@ -566,6 +773,22 @@
                 }
               ],
               "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
             }
           }
         ],
@@ -706,6 +929,22 @@
               ],
               "title": "X-Dev-Plan"
             }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
           }
         ],
         "requestBody": {
@@ -845,6 +1084,22 @@
               ],
               "title": "X-Dev-Plan"
             }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
           }
         ],
         "requestBody": {
@@ -968,6 +1223,22 @@
               ],
               "title": "X-Dev-Plan"
             }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
           }
         ],
         "requestBody": {
@@ -1084,6 +1355,22 @@
               ],
               "title": "X-Dev-Plan"
             }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
           }
         ],
         "responses": {
@@ -1180,6 +1467,22 @@
                 }
               ],
               "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
             }
           }
         ],
@@ -1311,6 +1614,22 @@
               ],
               "title": "X-Dev-Plan"
             }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
           }
         ],
         "requestBody": {
@@ -1352,7 +1671,7 @@
         "tags": [
           "KAIONEX OCR Studio"
         ],
-        "summary": "Save human-verified OCR correction as approved training ground truth",
+        "summary": "Save human-verified OCR correction as approved training ground truth (reviewer/admin only)",
         "operationId": "studio_save_correction_api_v1_studio_corrections_post",
         "parameters": [
           {
@@ -1417,6 +1736,22 @@
                 }
               ],
               "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
             }
           }
         ],
@@ -1617,6 +1952,22 @@
               ],
               "title": "X-Dev-Plan"
             }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
           }
         ],
         "responses": {
@@ -1718,6 +2069,22 @@
               ],
               "title": "X-Dev-Plan"
             }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
           }
         ],
         "responses": {
@@ -1749,7 +2116,7 @@
         "tags": [
           "KAIONEX OCR Studio"
         ],
-        "summary": "Upload a document into the private local training dataset",
+        "summary": "Upload a consented document into the private training dataset (annotator/admin)",
         "operationId": "studio_upload_dataset_sample_api_v1_studio_datasets_upload_post",
         "parameters": [
           {
@@ -1814,6 +2181,22 @@
                 }
               ],
               "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
             }
           }
         ],
@@ -1933,6 +2316,22 @@
               ],
               "title": "X-Dev-Plan"
             }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
           }
         ],
         "responses": {
@@ -1964,7 +2363,7 @@
         "tags": [
           "KAIONEX OCR Studio"
         ],
-        "summary": "Update bounding boxes, transcription, and approval status for a dataset sample",
+        "summary": "Update draft bounding boxes/transcription (annotator) or review status (reviewer/admin)",
         "operationId": "studio_update_annotations_api_v1_studio_datasets__sample_id__annotations_put",
         "parameters": [
           {
@@ -2039,6 +2438,22 @@
               ],
               "title": "X-Dev-Plan"
             }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
           }
         ],
         "requestBody": {
@@ -2075,12 +2490,144 @@
         }
       }
     },
+    "/api/v1/studio/datasets/{sample_id}/review": {
+      "post": {
+        "tags": [
+          "KAIONEX OCR Studio"
+        ],
+        "summary": "Approve or reject a draft annotation as ground truth (reviewer/admin only)",
+        "operationId": "studio_review_annotation_api_v1_studio_datasets__sample_id__review_post",
+        "parameters": [
+          {
+            "name": "sample_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sample Id"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Email"
+            }
+          },
+          {
+            "name": "X-Dev-Plan",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnotationReviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetSampleMetadata"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/studio/datasets/split": {
       "post": {
         "tags": [
           "KAIONEX OCR Studio"
         ],
-        "summary": "Generate writer/merchant leakage-free train/val/test splits",
+        "summary": "Generate writer/merchant leakage-free train/val/test splits (admin only)",
         "operationId": "studio_split_dataset_api_v1_studio_datasets_split_post",
         "parameters": [
           {
@@ -2146,6 +2693,22 @@
               ],
               "title": "X-Dev-Plan"
             }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
           }
         ],
         "requestBody": {
@@ -2189,7 +2752,7 @@
         "tags": [
           "KAIONEX OCR Studio"
         ],
-        "summary": "Export approved dataset annotations for training",
+        "summary": "Export approved dataset annotations for training (admin only)",
         "operationId": "studio_export_dataset_api_v1_studio_datasets_export_post",
         "parameters": [
           {
@@ -2254,6 +2817,22 @@
                 }
               ],
               "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
             }
           }
         ],
@@ -2364,6 +2943,22 @@
               ],
               "title": "X-Dev-Plan"
             }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
           }
         ],
         "responses": {
@@ -2462,6 +3057,22 @@
                 }
               ],
               "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
             }
           }
         ],
@@ -2572,6 +3183,22 @@
               ],
               "title": "X-Dev-Plan"
             }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
           }
         ],
         "responses": {
@@ -2608,7 +3235,7 @@
         "tags": [
           "KAIONEX OCR Studio"
         ],
-        "summary": "Run live synthetic multilingual evaluation benchmark",
+        "summary": "Run live synthetic multilingual evaluation benchmark (admin only)",
         "operationId": "studio_run_evaluation_api_v1_studio_evaluations_run_post",
         "parameters": [
           {
@@ -2673,6 +3300,22 @@
                 }
               ],
               "title": "X-Dev-Plan"
+            }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
             }
           }
         ],
@@ -2773,6 +3416,22 @@
               ],
               "title": "X-Dev-Plan"
             }
+          },
+          {
+            "name": "X-Dev-Studio-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Studio-Role"
+            }
           }
         ],
         "responses": {
@@ -2804,6 +3463,62 @@
   },
   "components": {
     "schemas": {
+      "AnnotationReviewRequest": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approved_ground_truth",
+              "rejected"
+            ],
+            "title": "Decision"
+          },
+          "ground_truth_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ground Truth Text"
+          },
+          "financial_fields": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Financial Fields"
+          },
+          "boxes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BoundingBoxAnnotation"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boxes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "title": "AnnotationReviewRequest",
+        "description": "Reviewer/admin-only payload to approve or reject a draft annotation as ground truth."
+      },
       "AnnotationUpdateRequest": {
         "properties": {
           "ground_truth_text": {
@@ -2873,6 +3588,7 @@
             "default": false
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "ground_truth_text"
@@ -3364,7 +4080,7 @@
           "dataset_version": {
             "type": "string",
             "title": "Dataset Version",
-            "default": "0.2.0"
+            "default": "0.2.1"
           }
         },
         "type": "object",
@@ -3479,6 +4195,17 @@
           "updated_at": {
             "type": "string",
             "title": "Updated At"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
           },
           "verified_by": {
             "anyOf": [
@@ -3651,6 +4378,17 @@
           "updated_at": {
             "type": "string",
             "title": "Updated At"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
           },
           "verified_by": {
             "anyOf": [
@@ -4400,6 +5138,7 @@
             "title": "Boxes"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "title": "ManualCorrectionRequest",
         "description": "Payload to submit human-verified OCR corrections as a training annotation."

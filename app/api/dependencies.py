@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from typing import Callable, Literal
+
 from fastapi import Depends, Header, Request
 
 from app.core.config import Settings, get_settings
+from app.core.exceptions import AuthorizationError
 from app.security.auth import AuthenticatedUser, SupabaseAuthVerifier
 from app.security.rate_limiter import SlidingWindowRateLimiter
 from app.security.subscriptions import SubscriptionManager
@@ -85,6 +88,7 @@ async def require_authenticated_user(
     x_dev_user_id: str | None = Header(default=None, alias="X-Dev-User-Id"),
     x_dev_user_email: str | None = Header(default=None, alias="X-Dev-User-Email"),
     x_dev_plan: str | None = Header(default=None, alias="X-Dev-Plan"),
+    x_dev_studio_role: str | None = Header(default=None, alias="X-Dev-Studio-Role"),
     verifier: SupabaseAuthVerifier = Depends(get_auth_verifier),
     rate_limiter: SlidingWindowRateLimiter = Depends(get_rate_limiter),
 ) -> AuthenticatedUser:
@@ -94,6 +98,30 @@ async def require_authenticated_user(
         dev_user_id=x_dev_user_id,
         dev_user_email=x_dev_user_email,
         dev_plan=x_dev_plan,
+        dev_studio_role=x_dev_studio_role,
     )
     rate_limiter.check(f"user:{user.user_id}")
     return user
+
+
+StudioRole = Literal["admin", "annotator", "reviewer"]
+
+
+def require_studio_roles(*allowed_roles: StudioRole) -> Callable[..., AuthenticatedUser]:
+    """Enforce explicit server-side RBAC for Studio routes (critical because SUPABASE_SECRET_KEY bypasses RLS)."""
+    allowed = frozenset(allowed_roles)
+
+    def _check_role(user: AuthenticatedUser = Depends(require_authenticated_user)) -> AuthenticatedUser:
+        if user.studio_role not in allowed:
+            raise AuthorizationError(
+                f"KAIONEX Studio access requires one of roles: {', '.join(sorted(allowed))}."
+            )
+        return user
+
+    return _check_role
+
+
+require_studio_staff = require_studio_roles("admin", "annotator", "reviewer")
+require_studio_annotator = require_studio_roles("admin", "annotator")
+require_studio_reviewer = require_studio_roles("admin", "reviewer")
+require_studio_admin = require_studio_roles("admin")

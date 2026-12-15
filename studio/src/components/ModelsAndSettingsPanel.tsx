@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Boxes, CheckCircle2, Moon, Save, Shield, Sun } from 'lucide-react';
+import { Boxes, CheckCircle2, LogOut, Moon, Save, Shield, Sun, UserCheck } from 'lucide-react';
 import type { StudioApiClient } from '../api';
-import type { StudioSettingsConfig } from '../types';
+import type { AuthConfigResponse, StudioSettingsConfig, VerifiedUserProfile } from '../types';
 
 export const ModelsPanel: React.FC<{ api: StudioApiClient }> = ({ api }) => {
   const [data, setData] = useState<Record<string, any> | null>(null);
 
   useEffect(() => {
     api.getModels().then(setData).catch(() => {});
-  }, []);
+  }, [api]);
 
   return (
     <div className="space-y-6">
@@ -77,15 +77,21 @@ export const ModelsPanel: React.FC<{ api: StudioApiClient }> = ({ api }) => {
 interface SettingsProps {
   settings: StudioSettingsConfig;
   darkMode: boolean;
+  authConfig: AuthConfigResponse | null;
+  profile: VerifiedUserProfile | null;
   onToggleDarkMode: () => void;
   onSaveSettings: (cfg: StudioSettingsConfig) => void;
+  onSignOut: () => void;
 }
 
 export const SettingsPanel: React.FC<SettingsProps> = ({
   settings,
   darkMode,
+  authConfig,
+  profile,
   onToggleDarkMode,
   onSaveSettings,
+  onSignOut,
 }) => {
   const [form, setForm] = useState<StudioSettingsConfig>(settings);
   const [saved, setSaved] = useState(false);
@@ -102,88 +108,82 @@ export const SettingsPanel: React.FC<SettingsProps> = ({
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Studio Settings & Governance</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Configure local FastAPI connection, Supabase Bearer authentication, appearance theme, and privacy policies.
+          Manage API endpoint, verified Supabase Auth session, appearance theme, and security guarantees.
         </p>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <form onSubmit={handleSubmit} className="studio-card space-y-4 p-5 lg:col-span-7">
-          <div>
-            <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">KAIONEX OCR API Base URL</label>
-            <input
-              value={form.apiBaseUrl}
-              onChange={(e) => setForm({ ...form, apiBaseUrl: e.target.value })}
-              className="studio-input font-mono text-xs"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Authentication Mode</label>
-              <select
-                value={form.authMode}
-                onChange={(e) => setForm({ ...form, authMode: e.target.value as any })}
-                className="studio-input"
-              >
-                <option value="dev_bypass">Local Dev Bypass (Non-Production)</option>
-                <option value="bearer">Supabase Bearer JWT</option>
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Dev Subscription Tier</label>
-              <select
-                value={form.devPlan}
-                onChange={(e) => setForm({ ...form, devPlan: e.target.value as any })}
-                className="studio-input"
-              >
-                <option value="pro">Pro (50 scans/mo + all modules)</option>
-                <option value="normal">Normal (3 scans/mo)</option>
-              </select>
-            </div>
-          </div>
-
-          {form.authMode === 'bearer' ? (
+        <div className="space-y-5 lg:col-span-7">
+          <form onSubmit={handleSubmit} className="studio-card space-y-4 p-5">
             <div>
               <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">
-                Supabase User Access Token (never paste service_role key)
+                KAIONEX OCR API Base URL
               </label>
               <input
-                type="password"
-                value={form.bearerToken}
-                onChange={(e) => setForm({ ...form, bearerToken: e.target.value })}
-                placeholder="eyJhbGciOi..."
+                value={form.apiBaseUrl}
+                onChange={(e) => setForm({ ...form, apiBaseUrl: e.target.value })}
                 className="studio-input font-mono text-xs"
               />
             </div>
-          ) : (
-            <div>
-              <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Local Dev User ID</label>
-              <input
-                value={form.devUserId}
-                onChange={(e) => setForm({ ...form, devUserId: e.target.value })}
-                className="studio-input font-mono text-xs"
-              />
-            </div>
-          )}
 
-          <div className="flex items-center justify-between border-t border-slate-200 pt-4 dark:border-slate-800">
-            <button type="button" onClick={onToggleDarkMode} className="studio-btn-secondary">
-              {darkMode ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-slate-700" />}
-              Switch to {darkMode ? 'Light' : 'Dark'} Mode
-            </button>
-            <button type="submit" className="studio-btn-primary">
-              <Save className="h-4 w-4" />
-              Save Settings
-            </button>
+            <div className="flex items-center justify-between border-t border-slate-200 pt-4 dark:border-slate-800">
+              <button type="button" onClick={onToggleDarkMode} className="studio-btn-secondary">
+                {darkMode ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-slate-700" />}
+                Switch to {darkMode ? 'Light' : 'Dark'} Mode
+              </button>
+              <button type="submit" className="studio-btn-primary">
+                <Save className="h-4 w-4" />
+                Save API Endpoint
+              </button>
+            </div>
+
+            {saved && (
+              <div className="flex items-center gap-2 rounded-lg bg-kaionex-green/10 px-3 py-2 text-xs text-kaionex-green">
+                <CheckCircle2 className="h-4 w-4" />
+                <span>Endpoint configuration saved locally.</span>
+              </div>
+            )}
+          </form>
+
+          <div className="studio-card space-y-3 p-5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <UserCheck className="h-4 w-4 text-kaionex-green" />
+                <h2 className="text-sm font-semibold">Active Supabase Session</h2>
+              </div>
+              <button
+                onClick={onSignOut}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-500 hover:bg-rose-500/20"
+              >
+                <LogOut className="h-3.5 w-3.5" /> Sign Out
+              </button>
+            </div>
+            <dl className="space-y-1.5 text-xs">
+              <div className="flex justify-between">
+                <dt className="text-slate-500">Signed-in Email:</dt>
+                <dd className="font-mono">{profile?.email ?? 'n/a'}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-slate-500">Verified Studio RBAC Role:</dt>
+                <dd className="font-mono font-semibold uppercase text-kaionex-green">{profile?.studio_role ?? 'none'}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-slate-500">Auth Mode / Method:</dt>
+                <dd className="font-mono">
+                  {authConfig?.auth_mode ?? 'supabase'} ({profile?.auth_method ?? 'supabase_jwks'})
+                </dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-slate-500">Supabase Project:</dt>
+                <dd className="font-mono">{authConfig?.supabase_project_ref ?? 'omioybukqgnhvgbnompt'}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-slate-500">Persistence Backend:</dt>
+                <dd className="font-mono">{authConfig?.studio_storage_backend ?? 'supabase'}</dd>
+              </div>
+            </dl>
           </div>
-
-          {saved && (
-            <div className="flex items-center gap-2 rounded-lg bg-kaionex-green/10 px-3 py-2 text-xs text-kaionex-green">
-              <CheckCircle2 className="h-4 w-4" />
-              <span>Settings saved locally.</span>
-            </div>
-          )}
-        </form>
+        </div>
 
         <div className="studio-card space-y-3 p-5 lg:col-span-5">
           <div className="flex items-center gap-2">
@@ -191,10 +191,11 @@ export const SettingsPanel: React.FC<SettingsProps> = ({
             <h2 className="text-sm font-semibold">Privacy & Security Guarantees</h2>
           </div>
           <ul className="list-disc space-y-2 pl-4 text-xs text-slate-600 dark:text-slate-300">
-            <li>Training datasets live strictly in local private storage (`tmp/studio_data/`) and are excluded from GitHub.</li>
-            <li>Explicit user consent is enforced before storing real financial documents for training.</li>
-            <li>Unverified OCR predictions are never automatically promoted to ground truth.</li>
-            <li>Supabase service-role keys are never embedded in the Studio frontend or mobile client.</li>
+            <li>Supabase JWT tokens are refreshed automatically before expiry; no manual token pasting is needed.</li>
+            <li>Training datasets live strictly in private Supabase Storage (`ocr-training-datasets`, `public=false`) and are excluded from GitHub.</li>
+            <li>Explicit user consent is enforced at both the database and storage layers before retaining real financial documents.</li>
+            <li>Annotation creation (`in_review`) is strictly separated from reviewer/admin ground-truth approval.</li>
+            <li>Supabase secret keys are never embedded in the Studio frontend or mobile client.</li>
             <li>OCR endpoints never auto-create wallet transactions or initiate payments.</li>
           </ul>
         </div>

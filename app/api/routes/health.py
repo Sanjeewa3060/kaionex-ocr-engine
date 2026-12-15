@@ -140,3 +140,40 @@ async def get_usage(
     subscriptions: SubscriptionManager = Depends(get_subscription_manager),
 ) -> SubscriptionUsageInfo:
     return subscriptions.get_usage(user)
+
+
+@router.get(
+    "/api/v1/auth/config",
+    summary="Public client authentication configuration (never exposes secret keys)",
+)
+async def get_public_auth_config(
+    settings: Settings = Depends(get_app_settings),
+) -> dict[str, str | bool]:
+    return {
+        "auth_mode": settings.auth_mode,
+        "supabase_project_ref": settings.supabase_project_ref,
+        "supabase_url": settings.supabase_url,
+        "supabase_publishable_key": settings.supabase_publishable_key,
+        "studio_storage_backend": settings.studio_storage_backend,
+        "subscription_backend": settings.subscription_backend,
+        "api_version": settings.app_version,
+    }
+
+
+@router.get(
+    "/api/v1/auth/me",
+    summary="Return verified identity, server-side Studio RBAC role, and subscription tier for current JWT",
+)
+async def get_current_user_profile(
+    user: AuthenticatedUser = Depends(require_authenticated_user),
+    subscriptions: SubscriptionManager = Depends(get_subscription_manager),
+) -> dict[str, str | bool | None]:
+    plan, is_pilot = subscriptions.resolve_user_plan(user)
+    return {
+        "user_id": user.user_id,
+        "email": user.email,
+        "studio_role": user.studio_role,
+        "plan": plan,
+        "is_pilot_complimentary": is_pilot,
+        "auth_method": user.auth_method,
+    }

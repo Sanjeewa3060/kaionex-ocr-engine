@@ -112,7 +112,7 @@ export const DatasetsPanel: React.FC<Props> = ({ api, onInspectSample }) => {
     setError(null);
     setMessage(null);
     try {
-      const res = await api.exportDataset({ format: exportFormat, approved_only: true, dataset_version: '0.2.0' });
+      const res = await api.exportDataset({ format: exportFormat, approved_only: true, dataset_version: '0.2.1' });
       setMessage(
         `Exported ${res.exported_count} approved samples to ${res.export_path} (NFC vocab coverage: ${(res.vocab_coverage_ratio * 100).toFixed(1)}%).`,
       );

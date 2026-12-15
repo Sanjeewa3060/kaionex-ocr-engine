@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Header, Query, UploadFile
@@ -12,6 +13,7 @@ from app.api.dependencies import (
     get_app_settings,
     get_job_store,
     get_ocr_pipeline,
+    get_studio_store,
     get_subscription_manager,
     require_authenticated_user,
 )
@@ -25,6 +27,14 @@ from app.services.job_store import AsyncJobStore
 from app.services.pipeline import OCRDocumentPipeline
 
 router = APIRouter(prefix="/api/v1/ocr", tags=["OCR Recognition"])
+
+
+def _compute_request_hash(feature: str, language_hint: str, raw_bytes: bytes) -> str:
+    """Bind Idempotency-Key strictly to the exact endpoint feature, language hint, and document bytes."""
+    h = hashlib.sha256()
+    h.update(f"{feature}:{language_hint}:".encode("utf-8"))
+    h.update(raw_bytes)
+    return h.hexdigest()
 
 
 async def _read_and_validate(file: UploadFile, settings: Settings) -> bytes:
@@ -95,9 +105,16 @@ async def scan_document(
     subscriptions: SubscriptionManager = Depends(get_subscription_manager),
     pipeline: OCRDocumentPipeline = Depends(get_ocr_pipeline),
     job_store: AsyncJobStore = Depends(get_job_store),
+    store=Depends(get_studio_store),
 ):
     raw_bytes = await _read_and_validate(file, settings)
-    usage = subscriptions.consume_scan_quota(user, feature="basic_scan", idempotency_key=idempotency_key)
+    req_hash = _compute_request_hash("basic_scan", language_hint, raw_bytes)
+    usage = subscriptions.consume_scan_quota(
+        user,
+        feature="basic_scan",
+        idempotency_key=idempotency_key,
+        request_hash=req_hash,
+    )
     include_items = usage.plan == "pro"
     lang = None if language_hint == "auto" else language_hint
 
@@ -117,7 +134,7 @@ async def scan_document(
         job = job_store.get_job(job_id, user_id=user.user_id)
         return JSONResponse(status_code=202, content=job.model_dump() if job else {"job_id": job_id, "status": "queued"})
 
-    return await _run_with_timeout(
+    result = await _run_with_timeout(
         pipeline.process_document,
         raw_bytes,
         timeout_seconds=settings.request_timeout_seconds,
@@ -126,6 +143,9 @@ async def scan_document(
         include_receipt_items=include_items,
         usage=usage,
     )
+    if hasattr(store, "record_document_metadata"):
+        store.record_document_metadata(user_id=user.user_id, scan=result)
+    return result
 
 
 @router.post(
@@ -141,13 +161,20 @@ async def scan_receipt(
     settings: Settings = Depends(get_app_settings),
     subscriptions: SubscriptionManager = Depends(get_subscription_manager),
     pipeline: OCRDocumentPipeline = Depends(get_ocr_pipeline),
+    store=Depends(get_studio_store),
 ) -> OCRScanResponse:
     raw_bytes = await _read_and_validate(file, settings)
-    usage = subscriptions.consume_scan_quota(user, feature="basic_scan", idempotency_key=idempotency_key)
+    req_hash = _compute_request_hash("receipt", language_hint, raw_bytes)
+    usage = subscriptions.consume_scan_quota(
+        user,
+        feature="basic_scan",
+        idempotency_key=idempotency_key,
+        request_hash=req_hash,
+    )
     include_items = usage.plan == "pro"
     lang = None if language_hint == "auto" else language_hint
 
-    return await _run_with_timeout(
+    result = await _run_with_timeout(
         pipeline.process_document,
         raw_bytes,
         timeout_seconds=settings.request_timeout_seconds,
@@ -156,6 +183,9 @@ async def scan_receipt(
         include_receipt_items=include_items,
         usage=usage,
     )
+    if hasattr(store, "record_document_metadata"):
+        store.record_document_metadata(user_id=user.user_id, scan=result)
+    return result
 
 
 @router.post(
@@ -171,12 +201,19 @@ async def scan_ticket(
     settings: Settings = Depends(get_app_settings),
     subscriptions: SubscriptionManager = Depends(get_subscription_manager),
     pipeline: OCRDocumentPipeline = Depends(get_ocr_pipeline),
+    store=Depends(get_studio_store),
 ) -> OCRScanResponse:
     raw_bytes = await _read_and_validate(file, settings)
-    usage = subscriptions.consume_scan_quota(user, feature="transport_ticket", idempotency_key=idempotency_key)
+    req_hash = _compute_request_hash("transport_ticket", language_hint, raw_bytes)
+    usage = subscriptions.consume_scan_quota(
+        user,
+        feature="transport_ticket",
+        idempotency_key=idempotency_key,
+        request_hash=req_hash,
+    )
     lang = None if language_hint == "auto" else language_hint
 
-    return await _run_with_timeout(
+    result = await _run_with_timeout(
         pipeline.process_document,
         raw_bytes,
         timeout_seconds=settings.request_timeout_seconds,
@@ -185,6 +222,9 @@ async def scan_ticket(
         include_receipt_items=False,
         usage=usage,
     )
+    if hasattr(store, "record_document_metadata"):
+        store.record_document_metadata(user_id=user.user_id, scan=result)
+    return result
 
 
 @router.post(
@@ -200,12 +240,19 @@ async def scan_handwritten(
     settings: Settings = Depends(get_app_settings),
     subscriptions: SubscriptionManager = Depends(get_subscription_manager),
     pipeline: OCRDocumentPipeline = Depends(get_ocr_pipeline),
+    store=Depends(get_studio_store),
 ) -> OCRScanResponse:
     raw_bytes = await _read_and_validate(file, settings)
-    usage = subscriptions.consume_scan_quota(user, feature="handwritten", idempotency_key=idempotency_key)
+    req_hash = _compute_request_hash("handwritten", language_hint, raw_bytes)
+    usage = subscriptions.consume_scan_quota(
+        user,
+        feature="handwritten",
+        idempotency_key=idempotency_key,
+        request_hash=req_hash,
+    )
     lang = None if language_hint == "auto" else language_hint
 
-    return await _run_with_timeout(
+    result = await _run_with_timeout(
         pipeline.process_document,
         raw_bytes,
         timeout_seconds=settings.request_timeout_seconds,
@@ -214,6 +261,9 @@ async def scan_handwritten(
         include_receipt_items=True,
         usage=usage,
     )
+    if hasattr(store, "record_document_metadata"):
+        store.record_document_metadata(user_id=user.user_id, scan=result)
+    return result
 
 
 @router.post(
@@ -229,12 +279,19 @@ async def scan_statement(
     settings: Settings = Depends(get_app_settings),
     subscriptions: SubscriptionManager = Depends(get_subscription_manager),
     pipeline: OCRDocumentPipeline = Depends(get_ocr_pipeline),
+    store=Depends(get_studio_store),
 ) -> OCRScanResponse:
     raw_bytes = await _read_and_validate(file, settings)
-    usage = subscriptions.consume_scan_quota(user, feature="statement", idempotency_key=idempotency_key)
+    req_hash = _compute_request_hash("statement", language_hint, raw_bytes)
+    usage = subscriptions.consume_scan_quota(
+        user,
+        feature="statement",
+        idempotency_key=idempotency_key,
+        request_hash=req_hash,
+    )
     lang = None if language_hint == "auto" else language_hint
 
-    return await _run_with_timeout(
+    result = await _run_with_timeout(
         pipeline.process_document,
         raw_bytes,
         timeout_seconds=settings.request_timeout_seconds,
@@ -243,6 +300,9 @@ async def scan_statement(
         include_receipt_items=False,
         usage=usage,
     )
+    if hasattr(store, "record_document_metadata"):
+        store.record_document_metadata(user_id=user.user_id, scan=result)
+    return result
 
 
 @router.post(
@@ -259,7 +319,13 @@ async def classify_document(
     pipeline: OCRDocumentPipeline = Depends(get_ocr_pipeline),
 ) -> ClassificationResponse:
     raw_bytes = await _read_and_validate(file, settings)
-    usage = subscriptions.consume_scan_quota(user, feature="classification", idempotency_key=idempotency_key)
+    req_hash = _compute_request_hash("classification", "auto", raw_bytes)
+    usage = subscriptions.consume_scan_quota(
+        user,
+        feature="classification",
+        idempotency_key=idempotency_key,
+        request_hash=req_hash,
+    )
     return await _run_with_timeout(
         pipeline.classify_document,
         raw_bytes,

@@ -2,6 +2,14 @@
 
 All notable changes to **KAIONEX OCR Engine** are documented in this file.
 
+## [0.2.1] — 2026-12-15 (branch `feature/ocr-studio-v0.2.0`)
+
+### Security & Live Supabase Integration
+- **Security-Hardened SQL Migrations (`0001`, `0002`, `0003`)**: Enforced `ENABLE` + `FORCE ROW LEVEL SECURITY` on all 10 `ocr_*` tables, explicit `REVOKE ALL` from `PUBLIC`/`anon`/`authenticated` before least-privilege `GRANT`s, identity sequence and function execution lockdown, annotator read access to `ocr_datasets` metadata without admin rights, two-step separation between annotation creation (`in_review`) and reviewer/admin ground-truth approval, anti-spoofing integrity triggers (`ocr_enforce_sample_integrity`, `ocr_enforce_annotation_integrity`), DB-backed private storage consent enforcement, and transactional `ocr_consume_scan_quota` RPC with SHA-256 `request_hash` idempotency payload binding (HTTP `409 IDEMPOTENCY_KEY_CONFLICT`).
+- **FastAPI Server-Side RBAC & Auth Endpoints**: Added strict `app_metadata.kaionex_studio_role` (`admin`/`annotator`/`reviewer`) dependencies across all `/api/v1/studio/*` routes (protecting against `SUPABASE_SECRET_KEY` `BYPASSRLS`), added `POST /api/v1/studio/datasets/{sample_id}/review`, `GET /api/v1/auth/config` (public non-secret config), and `GET /api/v1/auth/me`, fixed CORS `allow_headers` for `localhost:5173`, and updated `SupabaseRestClient` for Supabase opaque API keys (`sb_secret_*` / `sb_publishable_*`).
+- **KAIONEX OCR Studio Supabase Login, Auto-Refresh & RBAC (`studio/`)**: Implemented native Supabase email/password sign-in (`LoginView`), automatic silent token refresh before expiry, sign-out, verified role badges (`admin`/`annotator`/`reviewer`), 403 gate for ordinary Wallet users, accurate `/health`-separated connection status, and two-step reviewer approval UI—removing manual Bearer token pasting.
+- **Verification & Admin Tooling**: Added secret-safe `scripts/verify_live_supabase.py` and `scripts/manage_studio_admin.py` (`--promote-existing`, `--create-interactive`, `--cleanup-qa`), expanded offline test suite to **34/34 passing tests** (strictly isolated from live `.env`), and verified live Supabase integration and post-restart persistence on `omioybukqgnhvgbnompt`.
+
 ## [0.2.0] — 2026-12-15 (branch `feature/ocr-studio-v0.2.0`)
 
 ### Added

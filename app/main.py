@@ -111,8 +111,9 @@ def create_app(
         CORSMiddleware,
         allow_origins=cfg.allowed_origins_list,
         allow_credentials=True,
-        allow_methods=["GET", "POST", "PUT", "OPTIONS"],
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allow_headers=[
+            "Accept",
             "Authorization",
             "Content-Type",
             "Idempotency-Key",
@@ -120,6 +121,7 @@ def create_app(
             "X-Dev-User-Id",
             "X-Dev-User-Email",
             "X-Dev-Plan",
+            "X-Dev-Studio-Role",
         ],
     )
 

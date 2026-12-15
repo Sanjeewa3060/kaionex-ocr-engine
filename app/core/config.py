@@ -22,7 +22,7 @@ class Settings(BaseSettings):
 
     # Application metadata
     app_name: str = "KAIONEX OCR Engine"
-    app_version: str = "0.2.0"
+    app_version: str = "0.2.1"
     app_env: Literal["development", "staging", "production", "test"] = "development"
     debug: bool = False
     log_level: str = "INFO"

@@ -16,9 +16,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from app.core.exceptions import ValidationError
+from app.core.exceptions import AuthorizationError, ValidationError
 from app.schemas.common import DocumentType, LanguageCode, TextScriptType
 from app.schemas.studio import (
+    AnnotationReviewRequest,
     AnnotationUpdateRequest,
     BoundingBoxAnnotation,
     DatasetCategory,
@@ -76,6 +77,7 @@ class StudioDatasetStore:
                     split TEXT NOT NULL DEFAULT 'unassigned',
                     image_width INTEGER NOT NULL DEFAULT 0,
                     image_height INTEGER NOT NULL DEFAULT 0,
+                    created_by TEXT,
                     verified_by TEXT,
                     verified_at TEXT,
                     created_at TEXT NOT NULL,
@@ -83,6 +85,9 @@ class StudioDatasetStore:
                 )
                 """
             )
+            cols = {row[1] for row in conn.execute("PRAGMA table_info(studio_samples)").fetchall()}
+            if "created_by" not in cols:
+                conn.execute("ALTER TABLE studio_samples ADD COLUMN created_by TEXT")
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS studio_evaluations (
@@ -123,12 +128,17 @@ class StudioDatasetStore:
         financial_fields: dict[str, Any] | None = None,
         approved_as_ground_truth: bool = False,
         verified_by: str | None = None,
+        actor_role: str | None = None,
     ) -> tuple[DatasetSampleMetadata, bool]:
         """Store a sample in the private Studio dataset with duplicate detection & consent enforcement."""
         if consent_source != "synthetic" and not consent_granted:
             raise ValidationError(
                 "Explicit consent (consent_granted=true) is required before retaining real financial documents.",
                 details={"consent_source": consent_source},
+            )
+        if approved_as_ground_truth and actor_role not in {"admin", None}:
+            raise AuthorizationError(
+                "Annotation creation is separated from ground-truth approval; submit as in_review for reviewer approval."
             )
 
         sha256_hex = hashlib.sha256(raw_bytes).hexdigest()
@@ -147,8 +157,13 @@ class StudioDatasetStore:
 
         now = _utc_now()
         # Never treat unverified OCR predictions as ground truth automatically
-        status = "approved_ground_truth" if (approved_as_ground_truth and ground_truth_text.strip()) else "in_review"
-        normalized_gt = normalize_unicode_text(ground_truth_text) if approved_as_ground_truth else ""
+        can_approve = (
+            approved_as_ground_truth
+            and bool(ground_truth_text.strip())
+            and actor_role in {"admin", None}
+        )
+        status = "approved_ground_truth" if can_approve else "in_review"
+        normalized_gt = normalize_unicode_text(ground_truth_text)
 
         with self._lock, sqlite3.connect(self.db_path) as conn:
             conn.execute(
@@ -158,8 +173,8 @@ class StudioDatasetStore:
                     languages_json, script_type, writer_id, consent_source, consent_granted,
                     annotation_status, ground_truth_text, raw_ocr_prediction, boxes_json,
                     financial_fields_json, split, image_width, image_height,
-                    verified_by, verified_at, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    created_by, verified_by, verified_at, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     sample_id,
@@ -181,6 +196,7 @@ class StudioDatasetStore:
                     "unassigned",
                     width,
                     height,
+                    verified_by,
                     verified_by if status == "approved_ground_truth" else None,
                     now if status == "approved_ground_truth" else None,
                     now,
@@ -198,8 +214,11 @@ class StudioDatasetStore:
         payload: ManualCorrectionRequest,
         *,
         verified_by: str,
+        actor_role: str | None = None,
     ) -> DatasetSampleMetadata:
         """Persist human-corrected OCR output. Explicitly blocks unapproved predictions from ground truth."""
+        if actor_role not in {"admin", "reviewer", None}:
+            raise AuthorizationError("Only authorized reviewers or admins may approve ground-truth corrections.")
         if not payload.approved_as_ground_truth:
             raise ValidationError(
                 "Manual correction must be explicitly verified (approved_as_ground_truth=true) "
@@ -224,10 +243,15 @@ class StudioDatasetStore:
                     approved_as_ground_truth=True,
                 ),
                 verified_by=verified_by,
+                actor_role=actor_role,
             )
 
         if not payload.image_base64:
             raise ValidationError("Either sample_id or image_base64 must be provided to store a training annotation.")
+        if actor_role == "reviewer":
+            raise AuthorizationError(
+                "Reviewers cannot simultaneously create a new sample and self-approve it; upload via annotator first."
+            )
 
         raw_b64 = payload.image_base64.split(",", 1)[-1]
         raw_bytes = base64.b64decode(raw_b64)
@@ -249,6 +273,7 @@ class StudioDatasetStore:
             financial_fields=payload.corrected_fields,
             approved_as_ground_truth=True,
             verified_by=verified_by,
+            actor_role=actor_role,
         )
         if is_dup:
             # Update the existing record with the human-approved ground truth
@@ -265,6 +290,7 @@ class StudioDatasetStore:
                     approved_as_ground_truth=True,
                 ),
                 verified_by=verified_by,
+                actor_role=actor_role,
             )
         return sample
 
@@ -339,6 +365,7 @@ class StudioDatasetStore:
         payload: AnnotationUpdateRequest,
         *,
         verified_by: str,
+        actor_role: str | None = None,
     ) -> DatasetSampleMetadata:
         with self._lock, sqlite3.connect(self.db_path) as conn:
             conn.row_factory = sqlite3.Row
@@ -349,8 +376,24 @@ class StudioDatasetStore:
             if existing is None:
                 raise ValidationError(f"Dataset sample '{sample_id}' not found.")
 
+            if actor_role == "annotator":
+                if payload.approved_as_ground_truth:
+                    raise AuthorizationError(
+                        "Annotators may save draft annotations only; ground-truth approval requires reviewer or admin role."
+                    )
+                if existing["annotation_status"] in {"approved_ground_truth", "rejected"}:
+                    raise AuthorizationError("Annotators cannot modify already-reviewed annotations.")
+            elif actor_role == "reviewer":
+                if payload.approved_as_ground_truth and existing["created_by"] and existing["created_by"] == verified_by:
+                    raise AuthorizationError("Reviewers cannot self-approve annotations they created.")
+
+            normalized_gt = normalize_unicode_text(payload.ground_truth_text)
+            if payload.approved_as_ground_truth and not normalized_gt.strip():
+                raise ValidationError("Non-empty ground_truth_text is required to approve ground truth.")
+
             now = _utc_now()
-            status = "approved_ground_truth" if payload.approved_as_ground_truth else "in_review"
+            can_approve = payload.approved_as_ground_truth and actor_role in {"admin", "reviewer", None}
+            status = "approved_ground_truth" if can_approve else "in_review"
             conn.execute(
                 """
                 UPDATE studio_samples
@@ -368,7 +411,7 @@ class StudioDatasetStore:
                 WHERE sample_id = ?
                 """,
                 (
-                    normalize_unicode_text(payload.ground_truth_text),
+                    normalized_gt,
                     json.dumps(payload.financial_fields, ensure_ascii=False),
                     json.dumps([b.model_dump() for b in payload.boxes], ensure_ascii=False),
                     payload.document_type.value if payload.document_type else None,
@@ -376,8 +419,72 @@ class StudioDatasetStore:
                     payload.script_type.value if payload.script_type else None,
                     payload.writer_id,
                     status,
-                    verified_by if payload.approved_as_ground_truth else existing["verified_by"],
-                    now if payload.approved_as_ground_truth else existing["verified_at"],
+                    verified_by if can_approve else None,
+                    now if can_approve else None,
+                    now,
+                    sample_id,
+                ),
+            )
+            conn.commit()
+
+        updated = self.get_sample(sample_id, include_image=False)
+        assert updated is not None
+        return DatasetSampleMetadata(**updated.model_dump(exclude={"image_data_uri"}))
+
+    def review_annotation(
+        self,
+        sample_id: str,
+        payload: AnnotationReviewRequest,
+        *,
+        reviewer_user_id: str,
+        actor_role: str | None,
+    ) -> DatasetSampleMetadata:
+        """Dedicated reviewer/admin approval or rejection transition enforcing separation of duties."""
+        if actor_role not in {"reviewer", "admin"}:
+            raise AuthorizationError("Only authorized reviewers or admins may review annotations.")
+        with self._lock, sqlite3.connect(self.db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            existing = conn.execute(
+                "SELECT * FROM studio_samples WHERE sample_id = ?",
+                (sample_id,),
+            ).fetchone()
+            if existing is None:
+                raise ValidationError(f"Dataset sample '{sample_id}' not found.")
+            if actor_role == "reviewer" and existing["created_by"] and existing["created_by"] == reviewer_user_id:
+                raise AuthorizationError("Reviewers cannot self-approve or reject annotations they created.")
+
+            final_text = (
+                normalize_unicode_text(payload.ground_truth_text)
+                if payload.ground_truth_text is not None
+                else str(existing["ground_truth_text"])
+            )
+            if payload.decision == "approved_ground_truth" and not final_text.strip():
+                raise ValidationError("Non-empty ground_truth_text is required to approve ground truth.")
+
+            now = _utc_now()
+            conn.execute(
+                """
+                UPDATE studio_samples
+                SET ground_truth_text = ?,
+                    financial_fields_json = ?,
+                    boxes_json = ?,
+                    annotation_status = ?,
+                    verified_by = ?,
+                    verified_at = ?,
+                    updated_at = ?
+                WHERE sample_id = ?
+                """,
+                (
+                    final_text,
+                    json.dumps(payload.financial_fields, ensure_ascii=False)
+                    if payload.financial_fields is not None
+                    else existing["financial_fields_json"],
+                    json.dumps([b.model_dump() for b in payload.boxes], ensure_ascii=False)
+                    if payload.boxes is not None
+                    else existing["boxes_json"],
+                    payload.decision,
+                    reviewer_user_id,
+                    now,
                     now,
                     sample_id,
                 ),
@@ -479,7 +586,7 @@ class StudioDatasetStore:
         manifest_path = mgr.export_versioned_splits(
             records,
             dataset_name="kaionex_studio_dataset",
-            version="0.2.0",
+            version="0.2.1",
             config=cfg,
         )
         return json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -664,6 +771,7 @@ class StudioDatasetStore:
             split=row["split"],
             created_at=row["created_at"],
             updated_at=row["updated_at"],
+            created_by=row["created_by"] if "created_by" in row.keys() else None,
             verified_by=row["verified_by"],
             verified_at=row["verified_at"],
             image_width=int(row["image_width"]),

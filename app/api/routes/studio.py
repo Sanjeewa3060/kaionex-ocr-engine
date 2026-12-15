@@ -28,12 +28,16 @@ from app.api.dependencies import (
     get_ocr_pipeline,
     get_registry,
     get_studio_store,
-    require_authenticated_user,
+    require_studio_admin,
+    require_studio_annotator,
+    require_studio_reviewer,
+    require_studio_staff,
 )
 from app.core.config import Settings
 from app.core.exceptions import ProcessingTimeoutError
 from app.schemas.common import DocumentType, LanguageCode, TextScriptType
 from app.schemas.studio import (
+    AnnotationReviewRequest,
     AnnotationUpdateRequest,
     BoundingBoxAnnotation,
     DatasetCategory,
@@ -109,7 +113,7 @@ def _encode_png_data_uri(image_bgr) -> str:
 
 @router.get("/overview", response_model=StudioOverviewResponse, summary="OCR Studio overview metrics")
 async def studio_overview(
-    user: AuthenticatedUser = Depends(require_authenticated_user),
+    user: AuthenticatedUser = Depends(require_studio_staff),
     settings: Settings = Depends(get_app_settings),
     registry: ModelRegistry = Depends(get_registry),
     store: StudioDatasetStore = Depends(get_studio_store),
@@ -120,7 +124,7 @@ async def studio_overview(
     recent = store.list_samples(limit=6)
     return StudioOverviewResponse(
         api_version=settings.app_version,
-        studio_version="0.2.0",
+        studio_version="0.2.1",
         printed_ocr_ready=registry.printed_ready,
         handwriting_validated=registry.handwriting_crnn.is_trained_checkpoint,
         dataset_stats=stats,
@@ -153,7 +157,7 @@ async def studio_test_ocr(
     file: UploadFile = File(...),
     mode: Literal["auto", "receipt", "ticket", "handwritten", "statement"] = Query(default="auto"),
     language_hint: Literal["auto", "en", "ta", "si"] = Query(default="auto"),
-    user: AuthenticatedUser = Depends(require_authenticated_user),
+    user: AuthenticatedUser = Depends(require_studio_staff),
     settings: Settings = Depends(get_app_settings),
     pipeline: OCRDocumentPipeline = Depends(get_ocr_pipeline),
     store: StudioDatasetStore = Depends(get_studio_store),
@@ -210,14 +214,18 @@ async def studio_test_ocr(
 @router.post(
     "/corrections",
     response_model=DatasetSampleMetadata,
-    summary="Save human-verified OCR correction as approved training ground truth",
+    summary="Save human-verified OCR correction as approved training ground truth (reviewer/admin only)",
 )
 async def studio_save_correction(
     payload: ManualCorrectionRequest,
-    user: AuthenticatedUser = Depends(require_authenticated_user),
+    user: AuthenticatedUser = Depends(require_studio_reviewer),
     store: StudioDatasetStore = Depends(get_studio_store),
 ) -> DatasetSampleMetadata:
-    return store.save_manual_correction(payload, verified_by=user.user_id)
+    return store.save_manual_correction(
+        payload,
+        verified_by=user.user_id,
+        actor_role=user.studio_role,
+    )
 
 
 @router.get("/datasets", response_model=list[DatasetSampleMetadata], summary="List and filter Studio dataset samples")
@@ -228,7 +236,7 @@ async def studio_list_datasets(
     status: str | None = Query(default=None),
     search: str | None = Query(default=None),
     limit: int = Query(default=100, ge=1, le=500),
-    user: AuthenticatedUser = Depends(require_authenticated_user),
+    user: AuthenticatedUser = Depends(require_studio_staff),
     store: StudioDatasetStore = Depends(get_studio_store),
 ) -> list[DatasetSampleMetadata]:
     return store.list_samples(
@@ -243,13 +251,13 @@ async def studio_list_datasets(
 
 @router.get("/datasets/stats", response_model=DatasetStatsResponse, summary="Dataset statistics breakdown")
 async def studio_dataset_stats(
-    user: AuthenticatedUser = Depends(require_authenticated_user),
+    user: AuthenticatedUser = Depends(require_studio_staff),
     store: StudioDatasetStore = Depends(get_studio_store),
 ) -> DatasetStatsResponse:
     return store.get_stats()
 
 
-@router.post("/datasets/upload", summary="Upload a document into the private local training dataset")
+@router.post("/datasets/upload", summary="Upload a consented document into the private training dataset (annotator/admin)")
 async def studio_upload_dataset_sample(
     file: UploadFile = File(...),
     category: DatasetCategory = Form(default="printed_receipts"),
@@ -264,7 +272,7 @@ async def studio_upload_dataset_sample(
     ground_truth_text: str = Form(default=""),
     approved_as_ground_truth: bool = Form(default=False),
     financial_fields_json: str = Form(default="{}"),
-    user: AuthenticatedUser = Depends(require_authenticated_user),
+    user: AuthenticatedUser = Depends(require_studio_annotator),
     settings: Settings = Depends(get_app_settings),
     store: StudioDatasetStore = Depends(get_studio_store),
 ) -> dict[str, Any]:
@@ -301,6 +309,7 @@ async def studio_upload_dataset_sample(
         financial_fields=fin_fields,
         approved_as_ground_truth=approved_as_ground_truth,
         verified_by=user.user_id,
+        actor_role=user.studio_role,
     )
     return {
         "sample": sample.model_dump(),
@@ -311,7 +320,7 @@ async def studio_upload_dataset_sample(
 @router.get("/datasets/{sample_id}", response_model=DatasetSampleDetail, summary="Inspect a single dataset sample")
 async def studio_get_sample(
     sample_id: str,
-    user: AuthenticatedUser = Depends(require_authenticated_user),
+    user: AuthenticatedUser = Depends(require_studio_staff),
     store: StudioDatasetStore = Depends(get_studio_store),
 ):
     sample = store.get_sample(sample_id, include_image=True)
@@ -326,30 +335,54 @@ async def studio_get_sample(
 @router.put(
     "/datasets/{sample_id}/annotations",
     response_model=DatasetSampleMetadata,
-    summary="Update bounding boxes, transcription, and approval status for a dataset sample",
+    summary="Update draft bounding boxes/transcription (annotator) or review status (reviewer/admin)",
 )
 async def studio_update_annotations(
     sample_id: str,
     payload: AnnotationUpdateRequest,
-    user: AuthenticatedUser = Depends(require_authenticated_user),
+    user: AuthenticatedUser = Depends(require_studio_staff),
     store: StudioDatasetStore = Depends(get_studio_store),
 ) -> DatasetSampleMetadata:
-    return store.update_annotations(sample_id, payload, verified_by=user.user_id)
+    return store.update_annotations(
+        sample_id,
+        payload,
+        verified_by=user.user_id,
+        actor_role=user.studio_role,
+    )
 
 
-@router.post("/datasets/split", summary="Generate writer/merchant leakage-free train/val/test splits")
+@router.post(
+    "/datasets/{sample_id}/review",
+    response_model=DatasetSampleMetadata,
+    summary="Approve or reject a draft annotation as ground truth (reviewer/admin only)",
+)
+async def studio_review_annotation(
+    sample_id: str,
+    payload: AnnotationReviewRequest,
+    user: AuthenticatedUser = Depends(require_studio_reviewer),
+    store: StudioDatasetStore = Depends(get_studio_store),
+) -> DatasetSampleMetadata:
+    return store.review_annotation(
+        sample_id,
+        payload,
+        reviewer_user_id=user.user_id,
+        actor_role=user.studio_role,
+    )
+
+
+@router.post("/datasets/split", summary="Generate writer/merchant leakage-free train/val/test splits (admin only)")
 async def studio_split_dataset(
     payload: DatasetSplitRequest,
-    user: AuthenticatedUser = Depends(require_authenticated_user),
+    user: AuthenticatedUser = Depends(require_studio_admin),
     store: StudioDatasetStore = Depends(get_studio_store),
 ) -> dict[str, Any]:
     return store.generate_leakage_free_splits(payload)
 
 
-@router.post("/datasets/export", summary="Export approved dataset annotations for training")
+@router.post("/datasets/export", summary="Export approved dataset annotations for training (admin only)")
 async def studio_export_dataset(
     payload: DatasetExportRequest,
-    user: AuthenticatedUser = Depends(require_authenticated_user),
+    user: AuthenticatedUser = Depends(require_studio_admin),
     store: StudioDatasetStore = Depends(get_studio_store),
 ) -> dict[str, Any]:
     return store.export_dataset(payload)
@@ -357,7 +390,7 @@ async def studio_export_dataset(
 
 @router.get("/training/configs", summary="List training targets, notebooks, and readiness checks")
 async def studio_training_configs(
-    user: AuthenticatedUser = Depends(require_authenticated_user),
+    user: AuthenticatedUser = Depends(require_studio_staff),
     store: StudioDatasetStore = Depends(get_studio_store),
 ) -> dict[str, Any]:
     stats = store.get_stats()
@@ -376,7 +409,7 @@ async def studio_training_configs(
 @router.post("/training/validate-config", summary="Validate model training hyperparameters and return Colab launch spec")
 async def studio_validate_training_config(
     payload: TrainingConfigValidationRequest,
-    user: AuthenticatedUser = Depends(require_authenticated_user),
+    user: AuthenticatedUser = Depends(require_studio_staff),
     store: StudioDatasetStore = Depends(get_studio_store),
 ) -> dict[str, Any]:
     stats = store.get_stats()
@@ -401,15 +434,15 @@ async def studio_validate_training_config(
 
 @router.get("/evaluations", summary="List stored and baseline OCR evaluation reports")
 async def studio_list_evaluations(
-    user: AuthenticatedUser = Depends(require_authenticated_user),
+    user: AuthenticatedUser = Depends(require_studio_staff),
     store: StudioDatasetStore = Depends(get_studio_store),
 ) -> list[dict[str, Any]]:
     return store.list_evaluations()
 
 
-@router.post("/evaluations/run", summary="Run live synthetic multilingual evaluation benchmark")
+@router.post("/evaluations/run", summary="Run live synthetic multilingual evaluation benchmark (admin only)")
 async def studio_run_evaluation(
-    user: AuthenticatedUser = Depends(require_authenticated_user),
+    user: AuthenticatedUser = Depends(require_studio_admin),
     settings: Settings = Depends(get_app_settings),
     store: StudioDatasetStore = Depends(get_studio_store),
 ) -> dict[str, Any]:
@@ -427,7 +460,7 @@ async def studio_run_evaluation(
 
 @router.get("/models", summary="Detailed printed, handwritten, and classifier model version status")
 async def studio_models(
-    user: AuthenticatedUser = Depends(require_authenticated_user),
+    user: AuthenticatedUser = Depends(require_studio_staff),
     registry: ModelRegistry = Depends(get_registry),
 ) -> dict[str, Any]:
     info = registry.get_version_info().model_dump()

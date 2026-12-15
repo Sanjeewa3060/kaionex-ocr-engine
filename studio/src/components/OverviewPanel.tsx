@@ -29,7 +29,7 @@ export const OverviewPanel: React.FC<Props> = ({ overview, loading, onNavigate, 
         <div>
           <h1 className="text-2xl font-bold tracking-tight">KAIONEX OCR Studio Overview</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Multilingual Sri Lankan financial document testing, annotation, dataset governance, and evaluation workspace (v0.2.0).
+            Multilingual Sri Lankan financial document testing, annotation, dataset governance, and evaluation workspace (v0.2.1).
           </p>
         </div>
         <div className="flex gap-2">
@@ -59,7 +59,7 @@ export const OverviewPanel: React.FC<Props> = ({ overview, loading, onNavigate, 
             {overview?.printed_ocr_ready ? 'Ready (CPU ONNX)' : 'Initializing'}
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            API v{overview?.api_version ?? '0.2.0'} • Default Currency: LKR
+            API v{overview?.api_version ?? '0.2.1'} • Default Currency: LKR
           </p>
         </div>
 

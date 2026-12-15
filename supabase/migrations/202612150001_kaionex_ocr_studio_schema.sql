@@ -1,14 +1,16 @@
 -- ============================================================================
--- Migration 0001: KAIONEX OCR Engine & Studio Core Schema (v0.2.0)
+-- Migration 0001: KAIONEX OCR Engine & Studio Core Schema (v0.2.1 Security Hardened)
 -- Target Supabase Project: omioybukqgnhvgbnompt (kaionex-ocr-engine, London eu-west-2)
 --
--- Audit & Security Hardening Checklist:
---   [x] All tables use `create table if not exists` (safe against reruns)
---   [x] All table names prefixed with `ocr_*` to avoid conflicts with KAIONEX Wallet tables
---   [x] UUID primary keys, timestamptz timestamps, numeric(12,2) monetary values
---   [x] Explicit indexes on all foreign key & common query columns
---   [x] Explicit `chk_real_doc_requires_consent` DB constraint for real training docs
---   [x] SECURITY INVOKER trigger function with locked `search_path = ''`
+-- Security & Correctness Guarantees:
+--   [x] Fresh-project safe & idempotent (`create table if not exists`, `create or replace`)
+--   [x] All table names prefixed with `ocr_*` to prevent collisions
+--   [x] Explicit indexes on every foreign key and RLS/query filter column
+--   [x] Consent constraint (`chk_real_doc_requires_consent`) + path validation (`chk_valid_storage_object_path`)
+--   [x] Annotation separation of duties: `created_by` tracked separately from `verified_by`
+--   [x] Database triggers prevent arbitrary `uploaded_by`, `created_by`, or `verified_by` assignment
+--   [x] Transactional atomic quota + idempotency RPC (`public.ocr_consume_scan_quota`) with row locking
+--   [x] All functions use `SECURITY INVOKER` with locked `search_path = ''`
 --   [x] Zero raw financial document text stored in `ocr_document_metadata` or `ocr_audit_logs`
 -- ============================================================================
 
@@ -20,7 +22,7 @@ security invoker
 set search_path = ''
 as $$
 begin
-    new.updated_at := now();
+    new.updated_at := pg_catalog.now();
     return new;
 end;
 $$;
@@ -82,6 +84,18 @@ create table if not exists public.ocr_dataset_samples (
     ),
     consent_granted boolean not null default false,
     constraint chk_real_doc_requires_consent check (consent_source = 'synthetic' or consent_granted = true),
+    constraint chk_valid_storage_object_path check (
+        storage_object_path !~ '^/'
+        and storage_object_path not like '%..%'
+        and split_part(storage_object_path, '/', 1) in (
+            'printed_receipts',
+            'transport_tickets',
+            'handwritten_tamil',
+            'handwritten_sinhala',
+            'handwritten_english',
+            'utility_and_statements'
+        )
+    ),
     split text not null default 'unassigned' check (split in ('unassigned', 'train', 'val', 'test')),
     image_width integer not null default 0 check (image_width >= 0),
     image_height integer not null default 0 check (image_height >= 0),
@@ -96,7 +110,7 @@ create index if not exists idx_ocr_dataset_samples_uploaded_by
 create index if not exists idx_ocr_dataset_samples_writer_split
     on public.ocr_dataset_samples (anonymous_writer_id, split);
 
--- 3. Human-Verified Annotations (unverified OCR predictions NEVER auto-marked as ground truth)
+-- 3. Human-Verified Annotations (creation strictly separated from reviewer approval)
 create table if not exists public.ocr_annotations (
     id uuid primary key default gen_random_uuid(),
     sample_id uuid not null references public.ocr_dataset_samples(id) on delete cascade,
@@ -107,17 +121,36 @@ create table if not exists public.ocr_annotations (
     raw_ocr_prediction text not null default '',
     bounding_boxes jsonb not null default '[]'::jsonb,
     financial_fields jsonb not null default '{}'::jsonb,
+    created_by uuid references auth.users(id) on delete set null,
     verified_by uuid references auth.users(id) on delete set null,
     verified_at timestamptz,
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now(),
     constraint chk_approved_requires_verifier check (
-        annotation_status <> 'approved_ground_truth'
-        or (verified_by is not null and verified_at is not null and length(trim(ground_truth_text)) > 0)
+        (
+            annotation_status = 'approved_ground_truth'
+            and verified_by is not null
+            and verified_at is not null
+            and length(trim(ground_truth_text)) > 0
+        )
+        or (
+            annotation_status = 'rejected'
+            and verified_by is not null
+            and verified_at is not null
+        )
+        or (
+            annotation_status in ('unverified_prediction', 'in_review')
+            and verified_by is null
+            and verified_at is null
+        )
     )
 );
+alter table public.ocr_annotations
+    add column if not exists created_by uuid references auth.users(id) on delete set null;
 create index if not exists idx_ocr_annotations_sample_id
     on public.ocr_annotations (sample_id);
+create index if not exists idx_ocr_annotations_created_by
+    on public.ocr_annotations (created_by);
 create index if not exists idx_ocr_annotations_verified_by
     on public.ocr_annotations (verified_by);
 create index if not exists idx_ocr_annotations_status
@@ -187,7 +220,7 @@ create table if not exists public.ocr_monthly_usage (
 create table if not exists public.ocr_idempotency_keys (
     user_id uuid not null references auth.users(id) on delete cascade,
     idempotency_key text not null,
-    billing_period text not null,
+    billing_period text not null check (billing_period ~ '^\d{4}-\d{2}$'),
     created_at timestamptz not null default now(),
     primary key (user_id, idempotency_key)
 );
@@ -207,7 +240,226 @@ create table if not exists public.ocr_audit_logs (
 create index if not exists idx_ocr_audit_logs_actor_created
     on public.ocr_audit_logs (actor_user_id, created_at desc);
 
--- Attach updated_at triggers safely (drop + recreate for idempotency)
+-- 9. Integrity Triggers (prevent spoofing uploaded_by, created_by, or verified_by; enforce two-step approval)
+create or replace function public.ocr_enforce_sample_integrity()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+    v_uid uuid;
+begin
+    if new.consent_source <> 'synthetic' and new.consent_granted is distinct from true then
+        raise exception 'Explicit consent (consent_granted=true) is required for non-synthetic documents'
+            using errcode = '23514';
+    end if;
+
+    v_uid := auth.uid();
+
+    if tg_op = 'INSERT' then
+        if v_uid is not null then
+            if new.uploaded_by is not null and new.uploaded_by <> v_uid then
+                raise exception 'Cannot assign arbitrary uploaded_by identity'
+                    using errcode = '42501';
+            end if;
+            new.uploaded_by := v_uid;
+        end if;
+    elsif tg_op = 'UPDATE' then
+        if new.uploaded_by is distinct from old.uploaded_by then
+            raise exception 'uploaded_by is immutable after sample creation'
+                using errcode = '42501';
+        end if;
+    end if;
+
+    return new;
+end;
+$$;
+
+create or replace function public.ocr_enforce_annotation_integrity()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+    v_uid uuid;
+    v_role text;
+begin
+    v_uid := auth.uid();
+    v_role := coalesce(auth.jwt() -> 'app_metadata' ->> 'kaionex_studio_role', '');
+
+    if tg_op = 'INSERT' then
+        -- Separate creation from reviewer approval: new annotations must start in draft/review state
+        if new.annotation_status in ('approved_ground_truth', 'rejected') then
+            raise exception 'Annotations must be created in draft status and approved separately by a reviewer'
+                using errcode = '42501';
+        end if;
+        if new.verified_by is not null or new.verified_at is not null then
+            raise exception 'Cannot set verifier fields during annotation creation'
+                using errcode = '42501';
+        end if;
+        if v_uid is not null then
+            if new.created_by is not null and new.created_by <> v_uid then
+                raise exception 'Cannot assign arbitrary created_by identity'
+                    using errcode = '42501';
+            end if;
+            new.created_by := v_uid;
+        end if;
+        return new;
+    end if;
+
+    -- UPDATE path
+    if new.created_by is distinct from old.created_by then
+        raise exception 'created_by is immutable after annotation creation'
+            using errcode = '42501';
+    end if;
+
+    if new.annotation_status in ('approved_ground_truth', 'rejected') then
+        if v_uid is not null then
+            if v_role not in ('reviewer', 'admin') then
+                raise exception 'Only authorized reviewers or admins may approve or reject annotations'
+                    using errcode = '42501';
+            end if;
+            if new.verified_by is not null and new.verified_by <> v_uid then
+                raise exception 'Cannot assign arbitrary verifier identity'
+                    using errcode = '42501';
+            end if;
+            if v_role = 'reviewer' and old.created_by is not null and old.created_by = v_uid then
+                raise exception 'Reviewers cannot self-approve annotations they created'
+                    using errcode = '42501';
+            end if;
+            new.verified_by := v_uid;
+            new.verified_at := coalesce(new.verified_at, pg_catalog.now());
+        else
+            -- Server-side service_role path: caller identity must already be verified by backend JWT middleware
+            if new.verified_by is null then
+                raise exception 'verified_by is required when approving or rejecting an annotation'
+                    using errcode = '23514';
+            end if;
+            new.verified_at := coalesce(new.verified_at, pg_catalog.now());
+        end if;
+    else
+        -- Draft states never retain verifier attribution
+        new.verified_by := null;
+        new.verified_at := null;
+    end if;
+
+    return new;
+end;
+$$;
+
+-- 10. Transactional Atomic Monthly Quota + Retry Idempotency RPC (service_role only)
+create or replace function public.ocr_consume_scan_quota(
+    p_user_id uuid,
+    p_billing_period text,
+    p_monthly_limit integer,
+    p_idempotency_key text default null
+)
+returns table (
+    allowed boolean,
+    idempotent_replay boolean,
+    scans_used integer,
+    monthly_limit integer,
+    remaining integer
+)
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+    v_current_used integer;
+    v_new_used integer;
+    v_idem_key text;
+    v_inserted_key text;
+begin
+    if p_user_id is null then
+        raise exception 'p_user_id is required' using errcode = '22023';
+    end if;
+    if p_billing_period is null or p_billing_period !~ '^\d{4}-\d{2}$' then
+        raise exception 'p_billing_period must match YYYY-MM' using errcode = '22023';
+    end if;
+    if p_monthly_limit is null or p_monthly_limit < 0 then
+        raise exception 'p_monthly_limit must be >= 0' using errcode = '22023';
+    end if;
+
+    -- Ensure the monthly usage row exists, then acquire an exclusive per-(user, period) row lock
+    insert into public.ocr_monthly_usage (user_id, billing_period, scans_used)
+    values (p_user_id, p_billing_period, 0)
+    on conflict (user_id, billing_period) do nothing;
+
+    select u.scans_used
+    into v_current_used
+    from public.ocr_monthly_usage as u
+    where u.user_id = p_user_id
+      and u.billing_period = p_billing_period
+    for update;
+
+    v_idem_key := nullif(trim(coalesce(p_idempotency_key, '')), '');
+
+    -- Replay protection evaluated atomically inside the row lock
+    if v_idem_key is not null then
+        if exists (
+            select 1
+            from public.ocr_idempotency_keys as k
+            where k.user_id = p_user_id
+              and k.idempotency_key = v_idem_key
+        ) then
+            return query select
+                true,
+                true,
+                v_current_used,
+                p_monthly_limit,
+                greatest(0, p_monthly_limit - v_current_used);
+            return;
+        end if;
+    end if;
+
+    -- Enforce monthly quota ceiling without consuming the idempotency key on denial
+    if v_current_used >= p_monthly_limit then
+        return query select
+            false,
+            false,
+            v_current_used,
+            p_monthly_limit,
+            0;
+        return;
+    end if;
+
+    -- Record idempotency key and increment monthly scan counter in the same transaction
+    if v_idem_key is not null then
+        insert into public.ocr_idempotency_keys (user_id, idempotency_key, billing_period)
+        values (p_user_id, v_idem_key, p_billing_period)
+        on conflict (user_id, idempotency_key) do nothing
+        returning idempotency_key into v_inserted_key;
+
+        if v_inserted_key is null then
+            return query select
+                true,
+                true,
+                v_current_used,
+                p_monthly_limit,
+                greatest(0, p_monthly_limit - v_current_used);
+            return;
+        end if;
+    end if;
+
+    update public.ocr_monthly_usage as u
+    set scans_used = u.scans_used + 1
+    where u.user_id = p_user_id
+      and u.billing_period = p_billing_period
+    returning u.scans_used into v_new_used;
+
+    return query select
+        true,
+        false,
+        v_new_used,
+        p_monthly_limit,
+        greatest(0, p_monthly_limit - v_new_used);
+end;
+$$;
+
+-- Attach triggers safely (drop + recreate for idempotency)
 drop trigger if exists trg_ocr_datasets_updated_at on public.ocr_datasets;
 create trigger trg_ocr_datasets_updated_at
     before update on public.ocr_datasets
@@ -218,10 +470,20 @@ create trigger trg_ocr_dataset_samples_updated_at
     before update on public.ocr_dataset_samples
     for each row execute function public.ocr_set_updated_at();
 
+drop trigger if exists trg_ocr_dataset_samples_integrity on public.ocr_dataset_samples;
+create trigger trg_ocr_dataset_samples_integrity
+    before insert or update on public.ocr_dataset_samples
+    for each row execute function public.ocr_enforce_sample_integrity();
+
 drop trigger if exists trg_ocr_annotations_updated_at on public.ocr_annotations;
 create trigger trg_ocr_annotations_updated_at
     before update on public.ocr_annotations
     for each row execute function public.ocr_set_updated_at();
+
+drop trigger if exists trg_ocr_annotations_integrity on public.ocr_annotations;
+create trigger trg_ocr_annotations_integrity
+    before insert or update on public.ocr_annotations
+    for each row execute function public.ocr_enforce_annotation_integrity();
 
 drop trigger if exists trg_ocr_subscriptions_updated_at on public.ocr_subscriptions;
 create trigger trg_ocr_subscriptions_updated_at

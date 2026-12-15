@@ -17,12 +17,47 @@ export type DatasetCategory =
   | 'handwritten_english'
   | 'utility_and_statements';
 
+export type StudioRole = 'admin' | 'annotator' | 'reviewer';
+
 export interface StudioSettingsConfig {
   apiBaseUrl: string;
-  authMode: 'dev_bypass' | 'bearer';
-  bearerToken: string;
-  devUserId: string;
-  devPlan: 'pro' | 'normal';
+}
+
+export interface BackendHealthResponse {
+  status: string;
+  service: string;
+  version: string;
+  environment: string;
+  printed_ocr_ready: boolean;
+  handwriting_ocr_ready: boolean;
+  uptime_seconds: number;
+}
+
+export interface AuthConfigResponse {
+  auth_mode: 'supabase' | 'dev_bypass';
+  supabase_project_ref: string;
+  supabase_url: string;
+  supabase_publishable_key: string;
+  studio_storage_backend: string;
+  subscription_backend: string;
+  api_version: string;
+}
+
+export interface AuthSession {
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: number; // Unix epoch seconds
+  userId: string;
+  email: string;
+}
+
+export interface VerifiedUserProfile {
+  user_id: string;
+  email: string | null;
+  studio_role: StudioRole | null;
+  plan: 'normal' | 'pro';
+  is_pilot_complimentary: boolean;
+  auth_method: string;
 }
 
 export interface BoundingBoxAnnotation {
@@ -197,6 +232,7 @@ export interface DatasetSampleMetadata {
   split: 'unassigned' | 'train' | 'val' | 'test';
   created_at: string;
   updated_at: string;
+  created_by?: string | null;
   verified_by?: string | null;
   verified_at?: string | null;
   image_width: number;

@@ -1,4 +1,6 @@
 import type {
+  AuthConfigResponse,
+  BackendHealthResponse,
   BoundingBoxAnnotation,
   DatasetCategory,
   DatasetSampleDetail,
@@ -7,57 +9,126 @@ import type {
   StudioOCRTestResponse,
   StudioOverviewResponse,
   StudioSettingsConfig,
+  VerifiedUserProfile,
 } from './types';
 
 export const DEFAULT_STUDIO_SETTINGS: StudioSettingsConfig = {
   apiBaseUrl: 'http://127.0.0.1:8000',
-  authMode: 'dev_bypass',
-  bearerToken: '',
-  devUserId: 'studio-admin-local',
-  devPlan: 'pro',
 };
 
 export function loadStudioSettings(): StudioSettingsConfig {
   try {
     const raw = localStorage.getItem('kaionex_studio_settings');
     if (!raw) return DEFAULT_STUDIO_SETTINGS;
-    return { ...DEFAULT_STUDIO_SETTINGS, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw);
+    return {
+      apiBaseUrl:
+        typeof parsed?.apiBaseUrl === 'string' && parsed.apiBaseUrl.trim()
+          ? parsed.apiBaseUrl.trim()
+          : DEFAULT_STUDIO_SETTINGS.apiBaseUrl,
+    };
   } catch {
     return DEFAULT_STUDIO_SETTINGS;
   }
 }
 
 export function saveStudioSettings(cfg: StudioSettingsConfig): void {
-  localStorage.setItem('kaionex_studio_settings', JSON.stringify(cfg));
+  localStorage.setItem('kaionex_studio_settings', JSON.stringify({ apiBaseUrl: cfg.apiBaseUrl.trim() }));
+}
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly code?: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
 }
 
 export class StudioApiClient {
-  constructor(private readonly cfg: StudioSettingsConfig) {}
+  constructor(
+    private readonly cfg: StudioSettingsConfig,
+    private readonly getAccessToken: () => Promise<string | null> = async () => null,
+    private readonly refreshOnUnauthorized: () => Promise<string | null> = async () => null,
+  ) {}
 
   private get base(): string {
     return this.cfg.apiBaseUrl.replace(/\/+$/, '');
   }
 
-  public authHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  public async getHealth(): Promise<BackendHealthResponse> {
+    return this.publicRequest<BackendHealthResponse>('/health');
+  }
+
+  public async getAuthConfig(): Promise<AuthConfigResponse> {
+    return this.publicRequest<AuthConfigResponse>('/api/v1/auth/config');
+  }
+
+  public async getMe(): Promise<VerifiedUserProfile> {
+    return this.request<VerifiedUserProfile>('/api/v1/auth/me');
+  }
+
+  private async publicRequest<T>(path: string): Promise<T> {
+    let resp: Response;
+    try {
+      resp = await fetch(`${this.base}${path}`, {
+        headers: { Accept: 'application/json' },
+      });
+    } catch {
+      throw new ApiError(
+        `Cannot reach KAIONEX OCR API at ${this.base}. Verify FastAPI is running on port 8000 and CORS allows ${window.location.origin}.`,
+        0,
+        'NETWORK_UNREACHABLE',
+      );
+    }
+    const body = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      const msg = body?.error?.message || body?.detail || `Request failed (HTTP ${resp.status})`;
+      throw new ApiError(msg, resp.status, body?.error?.code);
+    }
+    return body as T;
+  }
+
+  private async buildHeaders(token: string | null, extra: Record<string, string> = {}): Promise<Record<string, string>> {
     const headers: Record<string, string> = { Accept: 'application/json', ...extra };
-    if (this.cfg.authMode === 'bearer' && this.cfg.bearerToken.trim()) {
-      headers.Authorization = `Bearer ${this.cfg.bearerToken.trim()}`;
-    } else {
-      headers['X-Dev-User-Id'] = this.cfg.devUserId || 'studio-admin-local';
-      headers['X-Dev-Plan'] = this.cfg.devPlan || 'pro';
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
     }
     return headers;
   }
 
-  private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
-    const resp = await fetch(`${this.base}${path}`, {
-      ...init,
-      headers: this.authHeaders((init.headers as Record<string, string>) || {}),
-    });
+  private async request<T>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
+    const token = await this.getAccessToken();
+    const headers = await this.buildHeaders(token, (init.headers as Record<string, string>) || {});
+
+    let resp: Response;
+    try {
+      resp = await fetch(`${this.base}${path}`, {
+        ...init,
+        headers,
+      });
+    } catch {
+      throw new ApiError(
+        `Network or CORS failure connecting to ${this.base}${path}. Check that FastAPI is running and allows ${window.location.origin}.`,
+        0,
+        'NETWORK_UNREACHABLE',
+      );
+    }
+
+    if (resp.status === 401 && !retried) {
+      const refreshed = await this.refreshOnUnauthorized();
+      if (refreshed) {
+        return this.request<T>(path, init, true);
+      }
+    }
+
     const body = await resp.json().catch(() => ({}));
     if (!resp.ok) {
-      const msg = body?.error?.message || body?.detail || `Request failed (${resp.status})`;
-      throw new Error(msg);
+      const code = body?.error?.code;
+      const msg = body?.error?.message || body?.detail || `Request failed (HTTP ${resp.status})`;
+      throw new ApiError(msg, resp.status, code);
     }
     return body as T;
   }
@@ -103,13 +174,15 @@ export class StudioApiClient {
     });
   }
 
-  public listDatasets(filters: {
-    category?: string;
-    language?: string;
-    status?: string;
-    search?: string;
-    limit?: number;
-  } = {}): Promise<DatasetSampleMetadata[]> {
+  public listDatasets(
+    filters: {
+      category?: string;
+      language?: string;
+      status?: string;
+      search?: string;
+      limit?: number;
+    } = {},
+  ): Promise<DatasetSampleMetadata[]> {
     const params = new URLSearchParams();
     if (filters.category) params.set('category', filters.category);
     if (filters.language) params.set('language', filters.language);
@@ -151,6 +224,25 @@ export class StudioApiClient {
     );
   }
 
+  public reviewAnnotation(
+    sampleId: string,
+    payload: {
+      decision: 'approved_ground_truth' | 'rejected';
+      ground_truth_text?: string;
+      financial_fields?: Record<string, unknown>;
+      boxes?: BoundingBoxAnnotation[];
+    },
+  ): Promise<DatasetSampleMetadata> {
+    return this.request<DatasetSampleMetadata>(
+      `/api/v1/studio/datasets/${encodeURIComponent(sampleId)}/review`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      },
+    );
+  }
+
   public splitDataset(payload: { train_ratio: number; val_ratio: number; test_ratio: number; approved_only: boolean }) {
     return this.request<Record<string, any>>('/api/v1/studio/datasets/split', {
       method: 'POST',
@@ -159,7 +251,11 @@ export class StudioApiClient {
     });
   }
 
-  public exportDataset(payload: { format: 'jsonl' | 'label_studio' | 'paddleocr'; approved_only: boolean; dataset_version: string }) {
+  public exportDataset(payload: {
+    format: 'jsonl' | 'label_studio' | 'paddleocr';
+    approved_only: boolean;
+    dataset_version: string;
+  }) {
     return this.request<Record<string, any>>('/api/v1/studio/datasets/export', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -202,9 +298,11 @@ export class StudioApiClient {
     idempotencyKey?: string,
   ): Promise<{ status: number; elapsedMs: number; body: unknown }> {
     const t0 = performance.now();
+    const token = await this.getAccessToken();
     const extra: Record<string, string> = {};
     if (idempotencyKey) extra['Idempotency-Key'] = idempotencyKey;
-    const init: RequestInit = { method, headers: this.authHeaders(extra) };
+    const headers = await this.buildHeaders(token, extra);
+    const init: RequestInit = { method, headers };
     if (method === 'POST' && file) {
       const fd = new FormData();
       fd.append('file', file);

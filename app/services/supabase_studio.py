@@ -22,12 +22,13 @@ from typing import Any
 import httpx
 
 from app.core.config import Settings
-from app.core.exceptions import ValidationError
+from app.core.exceptions import AuthorizationError, ValidationError
 from app.core.logging import get_logger
 from app.core.privacy import sanitize_dict
 from app.schemas.common import DocumentType, LanguageCode, TextScriptType
 from app.schemas.ocr import OCRScanResponse
 from app.schemas.studio import (
+    AnnotationReviewRequest,
     AnnotationUpdateRequest,
     BoundingBoxAnnotation,
     DatasetCategory,
@@ -81,9 +82,12 @@ class SupabaseRestClient:
     def _headers(self, extra: dict[str, str] | None = None) -> dict[str, str]:
         hdrs = {
             "apikey": self.api_key,
-            "Authorization": f"Bearer {self.api_key}",
             "Accept": "application/json",
         }
+        # New Supabase opaque keys (`sb_secret_*` / `sb_publishable_*`) are NOT JWTs and must be passed
+        # via `apikey` only; legacy JWT keys (`eyJ*`) also require `Authorization: Bearer`.
+        if not self.api_key.startswith(("sb_secret_", "sb_publishable_")):
+            hdrs["Authorization"] = f"Bearer {self.api_key}"
         if extra:
             hdrs.update(extra)
         return hdrs
@@ -132,6 +136,26 @@ class SupabaseRestClient:
             resp.raise_for_status()
             data = resp.json()
             return data if isinstance(data, list) else []
+
+    def delete(self, table: str, filters: dict[str, str]) -> None:
+        with self._client() as client:
+            resp = client.delete(
+                f"{self.base_url}/rest/v1/{table}",
+                headers=self._headers(),
+                params=filters,
+            )
+            resp.raise_for_status()
+
+    def rpc(self, function_name: str, payload: dict[str, Any]) -> Any:
+        """Invoke a PostgreSQL RPC function via Supabase PostgREST `/rest/v1/rpc/<fn>`."""
+        with self._client() as client:
+            resp = client.post(
+                f"{self.base_url}/rest/v1/rpc/{function_name}",
+                headers=self._headers({"Content-Type": "application/json"}),
+                json=payload,
+            )
+            resp.raise_for_status()
+            return resp.json()
 
     def upload_private_object(self, object_path: str, raw_bytes: bytes, content_type: str = "image/png") -> str:
         """Upload raw image bytes into the private `ocr-training-datasets` bucket."""
@@ -249,7 +273,7 @@ class SupabaseStudioStore:
                 "slug": slug,
                 "name": category.replace("_", " ").title(),
                 "category": category,
-                "version": "0.2.0",
+                "version": "0.2.1",
                 "description": f"KAIONEX OCR private training dataset for {category}.",
             },
         )
@@ -281,11 +305,16 @@ class SupabaseStudioStore:
         financial_fields: dict[str, Any] | None = None,
         approved_as_ground_truth: bool = False,
         verified_by: str | None = None,
+        actor_role: str | None = None,
     ) -> tuple[DatasetSampleMetadata, bool]:
         if consent_source != "synthetic" and not consent_granted:
             raise ValidationError(
                 "Explicit consent (consent_granted=true) is required before retaining real financial documents.",
                 details={"consent_source": consent_source},
+            )
+        if approved_as_ground_truth and actor_role not in {"admin", None}:
+            raise AuthorizationError(
+                "Annotation creation is separated from ground-truth approval; submit as in_review for reviewer approval."
             )
 
         sha256_hex = hashlib.sha256(raw_bytes).hexdigest()
@@ -301,8 +330,8 @@ class SupabaseStudioStore:
             ext = ".png"
         object_path = f"{category}/{sha256_hex[:16]}{ext}"
         mime = "image/jpeg" if ext in {".jpg", ".jpeg"} else "image/png"
-        self.client.upload_private_object(object_path, raw_bytes, content_type=mime)
 
+        # Register consented sample metadata in Postgres FIRST so storage RLS & DB consent constraints stay aligned
         sample_rows = self.client.insert(
             "ocr_dataset_samples",
             {
@@ -322,23 +351,53 @@ class SupabaseStudioStore:
             },
         )
         sample_id = str(sample_rows[0]["id"])
-        can_approve = approved_as_ground_truth and bool(ground_truth_text.strip()) and _is_uuid(verified_by)
-        status = "approved_ground_truth" if can_approve else "in_review"
-        now = _utc_now()
+        try:
+            self.client.upload_private_object(object_path, raw_bytes, content_type=mime)
+        except Exception:
+            try:
+                self.client.delete("ocr_dataset_samples", {"id": f"eq.{sample_id}"})
+            except Exception:
+                pass
+            raise
 
+        # Step 1: Always create the annotation in draft `in_review` status with zero verifier attribution
+        normalized_gt = normalize_unicode_text(ground_truth_text)
         self.client.insert(
             "ocr_annotations",
             {
                 "sample_id": sample_id,
-                "annotation_status": status,
-                "ground_truth_text": normalize_unicode_text(ground_truth_text) if approved_as_ground_truth else "",
+                "annotation_status": "in_review",
+                "ground_truth_text": normalized_gt,
                 "raw_ocr_prediction": normalize_unicode_text(raw_ocr_prediction),
                 "bounding_boxes": [b.model_dump() for b in (boxes or [])],
                 "financial_fields": financial_fields or {},
-                "verified_by": verified_by if can_approve else None,
-                "verified_at": now if can_approve else None,
+                "created_by": verified_by if _is_uuid(verified_by) else None,
+                "verified_by": None,
+                "verified_at": None,
             },
         )
+
+        # Step 2: Only authorized admin single-pass flows perform the separate approval UPDATE
+        status = "in_review"
+        can_approve = (
+            approved_as_ground_truth
+            and bool(normalized_gt.strip())
+            and _is_uuid(verified_by)
+            and actor_role in {"admin", None}
+        )
+        if can_approve:
+            now = _utc_now()
+            status = "approved_ground_truth"
+            self.client.patch(
+                "ocr_annotations",
+                {"sample_id": f"eq.{sample_id}"},
+                {
+                    "annotation_status": status,
+                    "verified_by": verified_by,
+                    "verified_at": now,
+                },
+            )
+
         self.record_audit_log(
             actor_user_id=verified_by,
             action="dataset_sample_uploaded",
@@ -350,7 +409,15 @@ class SupabaseStudioStore:
         assert created is not None
         return DatasetSampleMetadata(**created.model_dump(exclude={"image_data_uri"})), False
 
-    def save_manual_correction(self, payload: ManualCorrectionRequest, *, verified_by: str) -> DatasetSampleMetadata:
+    def save_manual_correction(
+        self,
+        payload: ManualCorrectionRequest,
+        *,
+        verified_by: str,
+        actor_role: str | None = None,
+    ) -> DatasetSampleMetadata:
+        if actor_role not in {"admin", "reviewer", None}:
+            raise AuthorizationError("Only authorized reviewers or admins may approve ground-truth corrections.")
         if not payload.approved_as_ground_truth:
             raise ValidationError(
                 "Manual correction must be explicitly verified (approved_as_ground_truth=true) "
@@ -374,9 +441,14 @@ class SupabaseStudioStore:
                     approved_as_ground_truth=True,
                 ),
                 verified_by=verified_by,
+                actor_role=actor_role,
             )
         if not payload.image_base64:
             raise ValidationError("Either sample_id or image_base64 must be provided.")
+        if actor_role == "reviewer":
+            raise AuthorizationError(
+                "Reviewers cannot simultaneously create a new sample and self-approve it; upload via annotator first."
+            )
         raw_bytes = base64.b64decode(payload.image_base64.split(",", 1)[-1])
         sample, is_dup = self.register_sample(
             raw_bytes=raw_bytes,
@@ -396,6 +468,7 @@ class SupabaseStudioStore:
             financial_fields=payload.corrected_fields,
             approved_as_ground_truth=True,
             verified_by=verified_by,
+            actor_role=actor_role,
         )
         if is_dup:
             return self.update_annotations(
@@ -407,6 +480,7 @@ class SupabaseStudioStore:
                     approved_as_ground_truth=True,
                 ),
                 verified_by=verified_by,
+                actor_role=actor_role,
             )
         return sample
 
@@ -468,15 +542,40 @@ class SupabaseStudioStore:
         payload: AnnotationUpdateRequest,
         *,
         verified_by: str,
+        actor_role: str | None = None,
     ) -> DatasetSampleMetadata:
-        can_approve = payload.approved_as_ground_truth and bool(payload.ground_truth_text.strip()) and _is_uuid(verified_by)
+        existing = self.get_sample(sample_id, include_image=False)
+        if existing is None:
+            raise ValidationError(f"Dataset sample '{sample_id}' not found.")
+
+        if actor_role == "annotator":
+            if payload.approved_as_ground_truth:
+                raise AuthorizationError(
+                    "Annotators may save draft annotations only; ground-truth approval requires reviewer or admin role."
+                )
+            if existing.annotation_status in {"approved_ground_truth", "rejected"}:
+                raise AuthorizationError("Annotators cannot modify already-reviewed annotations.")
+        elif actor_role == "reviewer":
+            if payload.approved_as_ground_truth and existing.created_by and existing.created_by == verified_by:
+                raise AuthorizationError("Reviewers cannot self-approve annotations they created.")
+
+        normalized_gt = normalize_unicode_text(payload.ground_truth_text)
+        if payload.approved_as_ground_truth and not normalized_gt.strip():
+            raise ValidationError("Non-empty ground_truth_text is required to approve ground truth.")
+
+        can_approve = (
+            payload.approved_as_ground_truth
+            and bool(normalized_gt.strip())
+            and _is_uuid(verified_by)
+            and actor_role in {"admin", "reviewer", None}
+        )
         status = "approved_ground_truth" if can_approve else "in_review"
         now = _utc_now()
         self.client.patch(
             "ocr_annotations",
             {"sample_id": f"eq.{sample_id}"},
             {
-                "ground_truth_text": normalize_unicode_text(payload.ground_truth_text),
+                "ground_truth_text": normalized_gt,
                 "financial_fields": payload.financial_fields,
                 "bounding_boxes": [b.model_dump() for b in payload.boxes],
                 "annotation_status": status,
@@ -486,10 +585,59 @@ class SupabaseStudioStore:
         )
         self.record_audit_log(
             actor_user_id=verified_by,
-            action="annotation_updated",
+            action="annotation_approved" if can_approve else "annotation_updated",
             resource_type="ocr_annotations",
             resource_id=sample_id,
             metadata={"status": status},
+        )
+        updated = self.get_sample(sample_id, include_image=False)
+        assert updated is not None
+        return DatasetSampleMetadata(**updated.model_dump(exclude={"image_data_uri"}))
+
+    def review_annotation(
+        self,
+        sample_id: str,
+        payload: AnnotationReviewRequest,
+        *,
+        reviewer_user_id: str,
+        actor_role: str | None,
+    ) -> DatasetSampleMetadata:
+        """Dedicated reviewer/admin approval or rejection transition enforcing separation of duties."""
+        if actor_role not in {"reviewer", "admin"}:
+            raise AuthorizationError("Only authorized reviewers or admins may review annotations.")
+        existing = self.get_sample(sample_id, include_image=False)
+        if existing is None:
+            raise ValidationError(f"Dataset sample '{sample_id}' not found.")
+        if actor_role == "reviewer" and existing.created_by and existing.created_by == reviewer_user_id:
+            raise AuthorizationError("Reviewers cannot self-approve or reject annotations they created.")
+
+        final_text = (
+            normalize_unicode_text(payload.ground_truth_text)
+            if payload.ground_truth_text is not None
+            else existing.ground_truth_text
+        )
+        if payload.decision == "approved_ground_truth" and not final_text.strip():
+            raise ValidationError("Non-empty ground_truth_text is required to approve ground truth.")
+
+        now = _utc_now()
+        patch_body: dict[str, Any] = {
+            "annotation_status": payload.decision,
+            "ground_truth_text": final_text,
+            "verified_by": reviewer_user_id if _is_uuid(reviewer_user_id) else None,
+            "verified_at": now,
+        }
+        if payload.financial_fields is not None:
+            patch_body["financial_fields"] = payload.financial_fields
+        if payload.boxes is not None:
+            patch_body["bounding_boxes"] = [b.model_dump() for b in payload.boxes]
+
+        self.client.patch("ocr_annotations", {"sample_id": f"eq.{sample_id}"}, patch_body)
+        self.record_audit_log(
+            actor_user_id=reviewer_user_id,
+            action=f"annotation_{payload.decision}",
+            resource_type="ocr_annotations",
+            resource_id=sample_id,
+            metadata={"decision": payload.decision},
         )
         updated = self.get_sample(sample_id, include_image=False)
         assert updated is not None
@@ -586,7 +734,7 @@ class SupabaseStudioStore:
         rows = self.client.insert(
             "ocr_evaluation_runs",
             {
-                "dataset_version": "0.2.0",
+                "dataset_version": "0.2.1",
                 "label": label,
                 "sample_count": int(overall.get("sample_count", 0)),
                 "mean_cer": overall.get("mean_cer"),
@@ -656,6 +804,7 @@ class SupabaseStudioStore:
             split=row.get("split", "unassigned"),
             created_at=str(row["created_at"]),
             updated_at=str(row["updated_at"]),
+            created_by=ann.get("created_by") or row.get("uploaded_by"),
             verified_by=ann.get("verified_by"),
             verified_at=ann.get("verified_at"),
             image_width=int(row.get("image_width", 0)),

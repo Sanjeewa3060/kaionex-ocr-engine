@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.common import DocumentType, LanguageCode, OCRTextLine, TextScriptType
 from app.schemas.ocr import OCRScanResponse
@@ -68,6 +68,7 @@ class DatasetSampleMetadata(BaseModel):
     split: Literal["unassigned", "train", "val", "test"] = "unassigned"
     created_at: str
     updated_at: str
+    created_by: str | None = None
     verified_by: str | None = None
     verified_at: str | None = None
     image_width: int = 0
@@ -82,6 +83,8 @@ class DatasetSampleDetail(DatasetSampleMetadata):
 
 class ManualCorrectionRequest(BaseModel):
     """Payload to submit human-verified OCR corrections as a training annotation."""
+
+    model_config = ConfigDict(extra="forbid")
 
     sample_id: str | None = None
     filename: str = "corrected_document.png"
@@ -103,6 +106,8 @@ class ManualCorrectionRequest(BaseModel):
 class AnnotationUpdateRequest(BaseModel):
     """Payload to update bounding boxes, transcriptions, and approval status of a dataset sample."""
 
+    model_config = ConfigDict(extra="forbid")
+
     ground_truth_text: str
     financial_fields: dict[str, Any] = Field(default_factory=dict)
     boxes: list[BoundingBoxAnnotation] = Field(default_factory=list)
@@ -111,6 +116,17 @@ class AnnotationUpdateRequest(BaseModel):
     script_type: TextScriptType | None = None
     writer_id: str | None = None
     approved_as_ground_truth: bool = False
+
+
+class AnnotationReviewRequest(BaseModel):
+    """Reviewer/admin-only payload to approve or reject a draft annotation as ground truth."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    decision: Literal["approved_ground_truth", "rejected"]
+    ground_truth_text: str | None = None
+    financial_fields: dict[str, Any] | None = None
+    boxes: list[BoundingBoxAnnotation] | None = None
 
 
 class DatasetSplitRequest(BaseModel):
@@ -124,7 +140,7 @@ class DatasetSplitRequest(BaseModel):
 class DatasetExportRequest(BaseModel):
     format: Literal["jsonl", "label_studio", "paddleocr"] = "jsonl"
     approved_only: bool = True
-    dataset_version: str = "0.2.0"
+    dataset_version: str = "0.2.1"
 
 
 class DatasetStatsResponse(BaseModel):
