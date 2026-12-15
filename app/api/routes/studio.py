@@ -127,11 +127,18 @@ async def studio_overview(
         latest_evaluation=latest_eval,
         colab_notebooks=COLAB_NOTEBOOK_CATALOG,
         supabase_status={
-            "project_ref": "ndtfxrizvovmupneolsa",
+            "project_ref": settings.supabase_project_ref,
             "url": settings.supabase_url,
+            "storage_backend": settings.studio_storage_backend,
+            "subscription_backend": settings.subscription_backend,
+            "storage_bucket": settings.supabase_storage_bucket,
             "migrations_prepared": True,
-            "migrations_applied": False,
-            "note": "SQL migrations prepared in supabase/migrations/; pending DB password re-sync & approval.",
+            "migrations_applied": settings.studio_storage_backend == "supabase",
+            "note": (
+                f"Connected to dedicated project {settings.supabase_project_ref} ({settings.studio_storage_backend} mode)."
+                if settings.studio_storage_backend == "supabase"
+                else f"Target project {settings.supabase_project_ref} configured; running in local SQLite dev mode until Supabase MCP/SQL migrations are applied and SUPABASE_SECRET_KEY is configured."
+            ),
         },
         recent_samples=recent,
     )
@@ -184,6 +191,10 @@ async def studio_test_ocr(
         )
     except TimeoutError as exc:
         raise ProcessingTimeoutError(settings.request_timeout_seconds) from exc
+
+    # Persist privacy-safe document metadata when Supabase backend is active
+    if hasattr(store, "record_document_metadata"):
+        store.record_document_metadata(user_id=user.user_id, scan=scan)
 
     return StudioOCRTestResponse(
         scan=scan,

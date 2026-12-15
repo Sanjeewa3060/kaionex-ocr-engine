@@ -20,7 +20,7 @@ from app.security.rate_limiter import SlidingWindowRateLimiter
 from app.security.subscriptions import SubscriptionManager
 from app.services.job_store import AsyncJobStore
 from app.services.pipeline import OCRDocumentPipeline
-from app.services.studio_store import StudioDatasetStore
+from app.services.supabase_studio import build_studio_store
 from models.registry import ModelRegistry
 
 logger = get_logger(__name__)
@@ -105,7 +105,7 @@ def create_app(
     app.state.job_store = AsyncJobStore(ttl_seconds=cfg.async_job_ttl_seconds)
     app.state.model_registry = model_registry or ModelRegistry(cfg)
     app.state.ocr_pipeline = OCRDocumentPipeline(app.state.model_registry)
-    app.state.studio_store = StudioDatasetStore(root_dir=cfg.studio_data_dir)
+    app.state.studio_store = build_studio_store(cfg)
 
     app.add_middleware(
         CORSMiddleware,

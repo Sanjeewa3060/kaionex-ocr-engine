@@ -45,18 +45,28 @@ def next_reset_date_iso() -> str:
 class SubscriptionManager:
     """Tracks user subscription plans, monthly OCR scan quotas, and idempotent retries."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, *, supabase_client=None) -> None:
         self.settings = settings
         self._lock = threading.Lock()
         self._mem_plans: dict[str, PlanName] = {}
         self._mem_usage: dict[tuple[str, str], int] = {}
         self._mem_idempotency: dict[tuple[str, str], str] = {}
         self._db_path: Path | None = None
+        self._sb_client = supabase_client
 
         if self.settings.subscription_backend == "sqlite":
             self._db_path = Path(self.settings.subscription_db_path)
             self._db_path.parent.mkdir(parents=True, exist_ok=True)
             self._init_sqlite()
+        elif self.settings.subscription_backend == "supabase" and self._sb_client is None:
+            if self.settings.supabase_secret_key:
+                from app.services.supabase_studio import SupabaseRestClient
+
+                self._sb_client = SupabaseRestClient(
+                    supabase_url=self.settings.supabase_url,
+                    api_key=self.settings.supabase_secret_key,
+                    storage_bucket=self.settings.supabase_storage_bucket,
+                )
 
     def _init_sqlite(self) -> None:
         assert self._db_path is not None
@@ -131,7 +141,14 @@ class SubscriptionManager:
             return user.plan_claim, False  # type: ignore[return-value]
 
         with self._lock:
-            if self._db_path is not None:
+            if self._sb_client is not None:
+                rows = self._sb_client.select(
+                    "ocr_subscriptions",
+                    {"user_id": f"eq.{user.user_id}", "select": "plan,is_pilot_complimentary,status"},
+                )
+                if rows and rows[0].get("status") == "active" and rows[0].get("plan") in {"normal", "pro"}:
+                    return rows[0]["plan"], bool(rows[0].get("is_pilot_complimentary", False))
+            elif self._db_path is not None:
                 with sqlite3.connect(self._db_path) as conn:
                     row = conn.execute(
                         "SELECT plan FROM user_plans WHERE user_id = ?",
@@ -227,6 +244,12 @@ class SubscriptionManager:
             return self._read_usage_unlocked(user_id, period)
 
     def _read_usage_unlocked(self, user_id: str, period: str) -> int:
+        if self._sb_client is not None:
+            rows = self._sb_client.select(
+                "ocr_monthly_usage",
+                {"user_id": f"eq.{user_id}", "billing_period": f"eq.{period}", "select": "scans_used"},
+            )
+            return int(rows[0]["scans_used"]) if rows else 0
         if self._db_path is not None:
             with sqlite3.connect(self._db_path) as conn:
                 row = conn.execute(
@@ -237,6 +260,14 @@ class SubscriptionManager:
         return self._mem_usage.get((user_id, period), 0)
 
     def _write_usage_unlocked(self, user_id: str, period: str, count: int) -> None:
+        if self._sb_client is not None:
+            self._sb_client.insert(
+                "ocr_monthly_usage",
+                {"user_id": user_id, "billing_period": period, "scans_used": count},
+                upsert=True,
+                on_conflict="user_id,billing_period",
+            )
+            return
         if self._db_path is not None:
             with sqlite3.connect(self._db_path) as conn:
                 conn.execute(
@@ -249,6 +280,12 @@ class SubscriptionManager:
             self._mem_usage[(user_id, period)] = count
 
     def _has_idempotency_key(self, user_id: str, key: str) -> bool:
+        if self._sb_client is not None:
+            rows = self._sb_client.select(
+                "ocr_idempotency_keys",
+                {"user_id": f"eq.{user_id}", "idempotency_key": f"eq.{key}", "select": "idempotency_key"},
+            )
+            return len(rows) > 0
         if self._db_path is not None:
             with sqlite3.connect(self._db_path) as conn:
                 row = conn.execute(
@@ -259,6 +296,14 @@ class SubscriptionManager:
         return (user_id, key) in self._mem_idempotency
 
     def _record_idempotency_key(self, user_id: str, key: str, period: str) -> None:
+        if self._sb_client is not None:
+            self._sb_client.insert(
+                "ocr_idempotency_keys",
+                {"user_id": user_id, "idempotency_key": key, "billing_period": period},
+                upsert=True,
+                on_conflict="user_id,idempotency_key",
+            )
+            return
         if self._db_path is not None:
             with sqlite3.connect(self._db_path) as conn:
                 conn.execute(

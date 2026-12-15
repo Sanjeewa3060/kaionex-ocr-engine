@@ -38,15 +38,18 @@ class Settings(BaseSettings):
     allowed_origins: str = "https://app.kaionex.lk,http://localhost:5173,http://127.0.0.1:5173"
     studio_data_dir: str = "tmp/studio_data"
 
-    # Authentication (Supabase)
+    # Authentication & Database (Supabase - dedicated kaionex-ocr-engine project)
     auth_mode: Literal["supabase", "dev_bypass"] = "supabase"
-    supabase_url: str = "https://ndtfxrizvovmupneolsa.supabase.co"
+    supabase_project_ref: str = "omioybukqgnhvgbnompt"
+    supabase_url: str = "https://omioybukqgnhvgbnompt.supabase.co"
     supabase_publishable_key: str = ""
     supabase_secret_key: str = ""
     supabase_jwks_cache_ttl_seconds: int = 600
+    supabase_storage_bucket: str = "ocr-training-datasets"
     dev_jwt_secret: str = ""
 
-    # Subscription & Quota Enforcement
+    # Studio & Subscription Persistence
+    studio_storage_backend: Literal["sqlite", "supabase"] = "sqlite"
     subscription_backend: Literal["memory", "sqlite", "supabase"] = "sqlite"
     subscription_db_path: str = "tmp/kaionex_subscriptions.sqlite3"
     normal_plan_monthly_limit: int = 3

@@ -10,8 +10,8 @@ This document honestly records current technical boundaries so KAIONEX Wallet, Q
    - Stock PP-OCRv4/v5 includes a pretrained Tamil printed model (`lang="ta"` in `PaddleOCREngine`), whereas **Sinhala printed text is not natively bundled in stock PaddleOCR** and requires fine-tuning via `training/finetune_paddle.py` on local Sri Lankan Sinhala document datasets.
 3. **PDF Multi-Page Uploads**:
    - `v0.1.0` validates and processes single-page image uploads (JPEG, PNG, WEBP, BMP, TIFF). Multi-page PDF bank/credit-card statement rasterization (via `pypdfium2`) is planned for Phase 4.
-4. **Supabase Database Live Migration Pending DB Password Re-Sync & Approval**:
-   - Investigation confirmed project `ndtfxrizvovmupneolsa` (`ap-southeast-1`, Postgres 17.12, `ACTIVE_HEALTHY`) returns `FATAL: 28P01` on both `supabase_read_only_user` and `postgres` via the Supabase Management SQL proxy.
-   - Complete RLS-hardened SQL migrations covering all 8 required domains plus the private `ocr-training-datasets` storage bucket are prepared in `supabase/migrations/` and documented in `docs/SUPABASE_INTEGRATION.md`. They will not be applied until the database password is reset in the Supabase Dashboard and you explicitly approve applying them.
+4. **Supabase Live Migration Execution Pending MCP Re-Authorization for `omioybukqgnhvgbnompt`**:
+   - Dedicated Supabase project `omioybukqgnhvgbnompt` (`kaionex-ocr-engine`, London `eu-west-2`) is live (`ES256` JWKS verified HTTP 200), and `.mcp.json` + backend Supabase persistence adapters (`app/services/supabase_studio.py`, `app/security/subscriptions.py`) are implemented and unit-tested.
+   - The active Supabase MCP OAuth session is still scoped to the previous FMS organization and returns `-32600` (`You do not have permission to perform this action`) on `omioybukqgnhvgbnompt`. Re-authorizing Supabase MCP for `omioybukqgnhvgbnompt` (or running `supabase/migrations/202612150001_*` and `0002_*` in the Dashboard SQL Editor) completes live database provisioning.
 5. **Thermal Ticket Extreme Degradation**:
    - While `preprocessing/enhancement.py` includes thermal-fade LAB CLAHE + gamma recovery, severely sun-bleached or torn thermal tickets with missing ink may yield `null` fields and trigger `needs_user_review: true` (by design, the engine never invents unreadable fares or dates).

@@ -11,6 +11,8 @@
 
 ## Running Locally (FastAPI + OCR Studio)
 
+Local SQLite development works out of the box without cloud secrets. To enable persistent cloud storage in the dedicated Supabase project (`omioybukqgnhvgbnompt`), apply both migrations in `supabase/migrations/` and set `STUDIO_STORAGE_BACKEND=supabase`, `SUBSCRIPTION_BACKEND=supabase`, and server-side `SUPABASE_SECRET_KEY` in `.env` (never committed).
+
 ### Terminal 1 — Start FastAPI Backend (`http://127.0.0.1:8000`)
 ```bash
 # Local development with Studio routes enabled

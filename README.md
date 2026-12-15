@@ -58,7 +58,7 @@ npm run dev
 ### Run Tests, Live Studio Integration Check, and Benchmark
 
 ```bash
-# Automated unit, live OCR API, and Studio tests (28 tests)
+# Automated unit, live OCR API, Studio, and Supabase security tests (31 tests)
 python -m pytest -v
 
 # Verify live FastAPI + Vite OCR Studio integration end-to-end

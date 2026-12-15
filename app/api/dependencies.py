@@ -11,6 +11,7 @@ from app.security.subscriptions import SubscriptionManager
 from app.services.job_store import AsyncJobStore
 from app.services.pipeline import OCRDocumentPipeline
 from app.services.studio_store import StudioDatasetStore
+from app.services.supabase_studio import SupabaseStudioStore, build_studio_store
 from models.registry import ModelRegistry, get_model_registry
 
 
@@ -69,11 +70,11 @@ def get_ocr_pipeline(request: Request) -> OCRDocumentPipeline:
     return pipeline
 
 
-def get_studio_store(request: Request) -> StudioDatasetStore:
+def get_studio_store(request: Request) -> StudioDatasetStore | SupabaseStudioStore:
     store = getattr(request.app.state, "studio_store", None)
     if store is None:
         settings = get_app_settings(request)
-        store = StudioDatasetStore(root_dir=settings.studio_data_dir)
+        store = build_studio_store(settings)
         request.app.state.studio_store = store
     return store
 

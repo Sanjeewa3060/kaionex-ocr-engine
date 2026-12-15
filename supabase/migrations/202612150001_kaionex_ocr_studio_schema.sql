@@ -1,8 +1,7 @@
 -- ============================================================================
 -- Migration 0001: KAIONEX OCR Engine & Studio Core Schema (v0.2.0)
--- Target Supabase Project: ndtfxrizvovmupneolsa (ap-southeast-1, Postgres 17)
+-- Target Supabase Project: omioybukqgnhvgbnompt (kaionex-ocr-engine, London eu-west-2)
 --
--- IMPORTANT: Review and approve before applying to production.
 -- Audit & Security Hardening Checklist:
 --   [x] All tables use `create table if not exists` (safe against reruns)
 --   [x] All table names prefixed with `ocr_*` to avoid conflicts with KAIONEX Wallet tables

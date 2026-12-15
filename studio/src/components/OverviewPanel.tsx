@@ -187,7 +187,7 @@ export const OverviewPanel: React.FC<Props> = ({ overview, loading, onNavigate, 
               <h2 className="text-base font-semibold">Supabase Integration</h2>
             </div>
             <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-              Project: <code className="font-mono text-kaionex-green">{overview?.supabase_status.project_ref ?? 'ndtfxrizvovmupneolsa'}</code>
+              Project: <code className="font-mono text-kaionex-green">{overview?.supabase_status.project_ref ?? 'omioybukqgnhvgbnompt'}</code>
             </p>
             <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
               {overview?.supabase_status.note ??
