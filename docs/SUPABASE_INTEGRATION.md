@@ -28,7 +28,7 @@
    - Allows `annotator` and `reviewer` roles to `SELECT` `ocr_datasets` and `ocr_dataset_samples` metadata without admin privileges while restricting dataset mutations and deletes to `admin`.
    - Enforces two-step annotation separation of duties (`annotator` drafts vs. `reviewer`/`admin` approval with `verified_by = (select auth.uid())`).
    - Provisions private Storage bucket `ocr-training-datasets` (`public = false`, 10 MB max, image MIME whitelist) with DB-backed consent and category folder prefix enforcement on `storage.objects`.
-3. **`supabase/migrations/202612150003_idempotency_payload_binding.sql`** *(Requires Execution in SQL Editor if not yet applied)*:
+3. **`supabase/migrations/202612150003_idempotency_payload_binding.sql`** *(Applied Live)*:
    - Adds `request_hash text not null default ''` to `public.ocr_idempotency_keys`.
    - Upgrades `public.ocr_consume_scan_quota` to 5 arguments (`p_request_hash text default null`) returning `conflict boolean` so reusing an `Idempotency-Key` with a different document is atomically rejected (HTTP `409 IDEMPOTENCY_KEY_CONFLICT`) and cannot bypass OCR scan limits.
    - Ends with `notify pgrst, 'reload schema';` to refresh PostgREST's schema cache immediately.
@@ -54,7 +54,10 @@ Executed via `python scripts/verify_live_supabase.py --api-base http://127.0.0.1
 | Complete live synthetic OCR Studio workflow (`POST /api/v1/studio/test-ocr`) | **PASS** (HTTP 200, `bus_ticket`, fare `150.0`, original + preprocessed previews) |
 | Two-step annotation approval integrity & verifier anti-spoofing (live DB triggers + RLS + API) | **PASS** (Unconsented 400; annotator upload self-approve 403; direct PostgREST annotator approve 403; direct PostgREST reviewer `verified_by` forge 403; API forge 422; independent reviewer approval 200 with exact `created_by` & `verified_by`) |
 | Persistence across FastAPI server restart | **PASS** (`approved_ground_truth` sample & private storage image restored from Supabase after uvicorn restart) |
-| Live concurrent atomic quota RPC + HTTP 409 idempotency payload binding | **PENDING MIGRATION 0003** — Live DB returned `42703: column ocr_idempotency_keys.request_hash does not exist` / `PGRST202` (4-arg RPC still active). Run `202612150003_idempotency_payload_binding.sql` in SQL Editor, then re-run `scripts/verify_live_supabase.py`. |
+| Live concurrent atomic quota RPC (`FOR UPDATE` row locking) | **PASS** (8 concurrent Normal requests → strictly 3 × HTTP `200` + 5 × HTTP `429`) |
+| Live Normal (3/mo) & Pro (50/mo) monthly quota ceilings | **PASS** (Normal blocked at `3/3`; Pro 50th scan `allowed: true`, 51st scan `allowed: false, remaining: 0`) |
+| Live HTTP `409` idempotency payload hash binding & duplicate inference prevention | **PASS** (64-char SHA-256 `request_hash` stored; same-doc retry → HTTP `200`, `idempotent_replay: true`, cached response without redundant inference; different-doc same key → HTTP `409 IDEMPOTENCY_KEY_CONFLICT`) |
+| Live billing-period transition (`2026-12` → `2027-01`) | **PASS** (`2026-12` stayed exhausted `3/3`; `2027-01` cleanly reset to `allowed: true, scans_used: 1, remaining: 2`) |
 
 ### B. Offline / Mock Automated Test Results
 - `python -m pytest -v`: **34/34 passed** (including RBAC, `user_metadata` spoofing rejection, separation of duties, concurrent 10-thread atomic quota RPC simulation, HTTP `409 IDEMPOTENCY_KEY_CONFLICT` payload hash binding, cross-user isolation, and `/api/v1/auth/config` non-secret verification).

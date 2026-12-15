@@ -1,6 +1,18 @@
 # KAIONEX OCR Engine — v0.3.0 Dataset Collection & Training Workflow
 
-This guide defines the operational plan to move from `v0.2.0` (verified English printed baseline + OCR Studio + training pipelines) to **`v0.3.0` (independently evaluated Sri Lankan Tamil, Sinhala, and English printed + handwritten checkpoints)**.
+This guide defines the operational plan to move from **`v0.2.1`** (live Supabase `omioybukqgnhvgbnompt` persistence + security-hardened RLS/RBAC + OCR Studio with Supabase Auth login + verified English printed baseline) to **`v0.3.0`** (independently evaluated Sri Lankan Tamil, Sinhala, and English printed + handwritten checkpoints).
+
+---
+
+## 0. Production Studio Prerequisites (Ready in v0.2.1)
+
+1. **Permanent Admin & Staff Roles (`omioybukqgnhvgbnompt`)**:
+   - Disable unrestricted public signups in Supabase Auth (`Allow new users to sign up = OFF`).
+   - Provision staff accounts with server-set `app_metadata.kaionex_studio_role`:
+     - `admin`: manages datasets, splits, exports, and evaluation runs (`python scripts/manage_studio_admin.py --create-interactive <email> --role admin`)
+     - `annotator`: uploads consented documents into private `ocr-training-datasets` and authors UTF-8 NFC draft annotations (`in_review`)
+     - `reviewer`: independently approves or rejects ground-truth annotations (`POST /api/v1/studio/datasets/{sample_id}/review`; self-approval blocked by DB trigger & backend RBAC)
+2. **Active Services**: FastAPI (`http://127.0.0.1:8000`, `AUTH_MODE=supabase`, `STUDIO_STORAGE_BACKEND=supabase`) + KAIONEX OCR Studio (`http://localhost:5173`).
 
 ---
 

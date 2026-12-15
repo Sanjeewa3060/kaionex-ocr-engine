@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-from typing import Literal
+import threading
+import time
+from typing import Any, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Header, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Header, Query, Request, UploadFile
 from fastapi.responses import JSONResponse
 
 from app.api.dependencies import (
@@ -27,6 +29,53 @@ from app.services.job_store import AsyncJobStore
 from app.services.pipeline import OCRDocumentPipeline
 
 router = APIRouter(prefix="/api/v1/ocr", tags=["OCR Recognition"])
+
+
+class _IdempotentReplayCache:
+    """Short-TTL, bounded in-memory cache preventing duplicate OCR inference on exact idempotent retries."""
+
+    def __init__(self, ttl_seconds: float = 300.0, max_entries: int = 128) -> None:
+        self._ttl = ttl_seconds
+        self._max_entries = max_entries
+        self._lock = threading.Lock()
+        self._store: dict[tuple[str, str, str], tuple[float, Any]] = {}
+
+    def get(self, user_id: str, idempotency_key: str | None, request_hash: str) -> Any | None:
+        if not idempotency_key:
+            return None
+        key = (user_id, idempotency_key.strip(), request_hash)
+        now = time.monotonic()
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                return None
+            expires_at, value = entry
+            if now >= expires_at:
+                self._store.pop(key, None)
+                return None
+            return value
+
+    def set(self, user_id: str, idempotency_key: str | None, request_hash: str, value: Any) -> None:
+        if not idempotency_key:
+            return
+        key = (user_id, idempotency_key.strip(), request_hash)
+        now = time.monotonic()
+        with self._lock:
+            expired = [k for k, (exp, _) in self._store.items() if now >= exp]
+            for k in expired:
+                self._store.pop(k, None)
+            if len(self._store) >= self._max_entries:
+                oldest = min(self._store.items(), key=lambda item: item[1][0])[0]
+                self._store.pop(oldest, None)
+            self._store[key] = (now + self._ttl, value)
+
+
+def _get_replay_cache(request: Request) -> _IdempotentReplayCache:
+    cache = getattr(request.app.state, "idempotent_replay_cache", None)
+    if cache is None:
+        cache = _IdempotentReplayCache()
+        request.app.state.idempotent_replay_cache = cache
+    return cache
 
 
 def _compute_request_hash(feature: str, language_hint: str, raw_bytes: bytes) -> str:
@@ -95,6 +144,7 @@ def _execute_async_job(
     summary="Auto-classify and extract structured data from any supported financial document",
 )
 async def scan_document(
+    request: Request,
     background_tasks: BackgroundTasks,
     file: UploadFile = File(..., description="Financial document image (JPEG, PNG, WEBP, BMP, TIFF)"),
     language_hint: Literal["en", "ta", "si", "auto"] = Query(default="auto"),
@@ -115,6 +165,12 @@ async def scan_document(
         idempotency_key=idempotency_key,
         request_hash=req_hash,
     )
+    replay_cache = _get_replay_cache(request)
+    if usage.idempotent_replay and not async_mode:
+        cached = replay_cache.get(user.user_id, idempotency_key, req_hash)
+        if cached is not None:
+            return cached.model_copy(update={"usage": usage})
+
     include_items = usage.plan == "pro"
     lang = None if language_hint == "auto" else language_hint
 
@@ -143,6 +199,7 @@ async def scan_document(
         include_receipt_items=include_items,
         usage=usage,
     )
+    replay_cache.set(user.user_id, idempotency_key, req_hash, result)
     if hasattr(store, "record_document_metadata"):
         store.record_document_metadata(user_id=user.user_id, scan=result)
     return result
@@ -154,6 +211,7 @@ async def scan_document(
     summary="Extract structured fields and line items from supermarket receipts, restaurant bills, and fuel receipts",
 )
 async def scan_receipt(
+    request: Request,
     file: UploadFile = File(...),
     language_hint: Literal["en", "ta", "si", "auto"] = Query(default="auto"),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
@@ -171,6 +229,12 @@ async def scan_receipt(
         idempotency_key=idempotency_key,
         request_hash=req_hash,
     )
+    replay_cache = _get_replay_cache(request)
+    if usage.idempotent_replay:
+        cached = replay_cache.get(user.user_id, idempotency_key, req_hash)
+        if cached is not None:
+            return cached.model_copy(update={"usage": usage})
+
     include_items = usage.plan == "pro"
     lang = None if language_hint == "auto" else language_hint
 
@@ -183,6 +247,7 @@ async def scan_receipt(
         include_receipt_items=include_items,
         usage=usage,
     )
+    replay_cache.set(user.user_id, idempotency_key, req_hash, result)
     if hasattr(store, "record_document_metadata"):
         store.record_document_metadata(user_id=user.user_id, scan=result)
     return result
@@ -194,6 +259,7 @@ async def scan_receipt(
     summary="Extract SLTB bus, private bus, railway, or parking ticket fields",
 )
 async def scan_ticket(
+    request: Request,
     file: UploadFile = File(...),
     language_hint: Literal["en", "ta", "si", "auto"] = Query(default="auto"),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
@@ -211,6 +277,12 @@ async def scan_ticket(
         idempotency_key=idempotency_key,
         request_hash=req_hash,
     )
+    replay_cache = _get_replay_cache(request)
+    if usage.idempotent_replay:
+        cached = replay_cache.get(user.user_id, idempotency_key, req_hash)
+        if cached is not None:
+            return cached.model_copy(update={"usage": usage})
+
     lang = None if language_hint == "auto" else language_hint
 
     result = await _run_with_timeout(
@@ -222,6 +294,7 @@ async def scan_ticket(
         include_receipt_items=False,
         usage=usage,
     )
+    replay_cache.set(user.user_id, idempotency_key, req_hash, result)
     if hasattr(store, "record_document_metadata"):
         store.record_document_metadata(user_id=user.user_id, scan=result)
     return result
@@ -233,6 +306,7 @@ async def scan_ticket(
     summary="Extract handwritten Tamil, Sinhala, or English expense notes and shop bills (Pro plan)",
 )
 async def scan_handwritten(
+    request: Request,
     file: UploadFile = File(...),
     language_hint: Literal["en", "ta", "si", "auto"] = Query(default="auto"),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
@@ -250,6 +324,12 @@ async def scan_handwritten(
         idempotency_key=idempotency_key,
         request_hash=req_hash,
     )
+    replay_cache = _get_replay_cache(request)
+    if usage.idempotent_replay:
+        cached = replay_cache.get(user.user_id, idempotency_key, req_hash)
+        if cached is not None:
+            return cached.model_copy(update={"usage": usage})
+
     lang = None if language_hint == "auto" else language_hint
 
     result = await _run_with_timeout(
@@ -261,6 +341,7 @@ async def scan_handwritten(
         include_receipt_items=True,
         usage=usage,
     )
+    replay_cache.set(user.user_id, idempotency_key, req_hash, result)
     if hasattr(store, "record_document_metadata"):
         store.record_document_metadata(user_id=user.user_id, scan=result)
     return result
@@ -272,6 +353,7 @@ async def scan_handwritten(
     summary="Extract utility bills, credit card statements, and loan statements (Pro plan)",
 )
 async def scan_statement(
+    request: Request,
     file: UploadFile = File(...),
     language_hint: Literal["en", "ta", "si", "auto"] = Query(default="auto"),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
@@ -289,6 +371,12 @@ async def scan_statement(
         idempotency_key=idempotency_key,
         request_hash=req_hash,
     )
+    replay_cache = _get_replay_cache(request)
+    if usage.idempotent_replay:
+        cached = replay_cache.get(user.user_id, idempotency_key, req_hash)
+        if cached is not None:
+            return cached.model_copy(update={"usage": usage})
+
     lang = None if language_hint == "auto" else language_hint
 
     result = await _run_with_timeout(
@@ -300,6 +388,7 @@ async def scan_statement(
         include_receipt_items=False,
         usage=usage,
     )
+    replay_cache.set(user.user_id, idempotency_key, req_hash, result)
     if hasattr(store, "record_document_metadata"):
         store.record_document_metadata(user_id=user.user_id, scan=result)
     return result
@@ -311,6 +400,7 @@ async def scan_statement(
     summary="Classify document type and detect languages without full field extraction",
 )
 async def classify_document(
+    request: Request,
     file: UploadFile = File(...),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     user: AuthenticatedUser = Depends(require_authenticated_user),
@@ -326,12 +416,20 @@ async def classify_document(
         idempotency_key=idempotency_key,
         request_hash=req_hash,
     )
-    return await _run_with_timeout(
+    replay_cache = _get_replay_cache(request)
+    if usage.idempotent_replay:
+        cached = replay_cache.get(user.user_id, idempotency_key, req_hash)
+        if cached is not None:
+            return cached.model_copy(update={"usage": usage})
+
+    result = await _run_with_timeout(
         pipeline.classify_document,
         raw_bytes,
         timeout_seconds=settings.request_timeout_seconds,
         usage=usage,
     )
+    replay_cache.set(user.user_id, idempotency_key, req_hash, result)
+    return result
 
 
 @router.get(

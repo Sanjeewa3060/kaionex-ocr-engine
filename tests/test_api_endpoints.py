@@ -89,13 +89,15 @@ def test_receipt_and_ticket_live_ocr_endpoints(api_client: TestClient, test_sett
     assert data["structured_summary"]["transaction_date"]["value"] == "2026-12-15"
     assert data["usage"]["used_this_month"] == 1
 
-    # Replay with same Idempotency-Key and SAME document does not increment quota
+    # Replay with same Idempotency-Key and SAME document returns cached response without duplicate OCR inference
+    orig_request_id = data["request_id"]
     r_replay = api_client.post(
         "/api/v1/ocr/receipt",
         headers={**headers, "Idempotency-Key": "test-rcpt-01"},
         files={"file": ("receipt.png", receipt_img, "image/png")},
     )
     assert r_replay.status_code == 200
+    assert r_replay.json()["request_id"] == orig_request_id
     assert r_replay.json()["usage"]["used_this_month"] == 1
     assert r_replay.json()["usage"]["idempotent_replay"] is True
 
