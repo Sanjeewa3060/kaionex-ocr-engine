@@ -14,6 +14,7 @@ import {
   Send,
   Settings,
   ShieldAlert,
+  Sparkles,
   Sun,
 } from 'lucide-react';
 import { loadStudioSettings, saveStudioSettings, StudioApiClient } from './api';
@@ -26,6 +27,7 @@ import {
 } from './auth';
 import { AnnotationsPanel } from './components/AnnotationsPanel';
 import { ApiTesterPanel } from './components/ApiTesterPanel';
+import { DatasetGeneratorPanel } from './components/DatasetGeneratorPanel';
 import { DatasetsPanel } from './components/DatasetsPanel';
 import { EvaluationsPanel } from './components/EvaluationsPanel';
 import { LoginView } from './components/LoginView';
@@ -53,6 +55,7 @@ const NAV_ITEMS: Array<{
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'ocr-test', label: 'OCR Testing', icon: FlaskConical },
   { id: 'datasets', label: 'Datasets', icon: Database },
+  { id: 'generator', label: 'Dataset Generator', icon: Sparkles },
   { id: 'annotations', label: 'Annotations', icon: PenTool },
   { id: 'training', label: 'Training Config', icon: Cpu },
   { id: 'evaluations', label: 'Evaluations', icon: BarChart3 },
@@ -480,6 +483,7 @@ export default function App() {
               }}
             />
           )}
+          {tab === 'generator' && <DatasetGeneratorPanel api={api} userRole={userRole} />}
           {tab === 'annotations' && (
             <AnnotationsPanel
               api={api}

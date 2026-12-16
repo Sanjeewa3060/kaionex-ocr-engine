@@ -2,6 +2,7 @@ export type StudioTab =
   | 'overview'
   | 'ocr-test'
   | 'datasets'
+  | 'generator'
   | 'annotations'
   | 'training'
   | 'evaluations'
@@ -277,4 +278,68 @@ export interface StudioOverviewResponse {
     note: string;
   };
   recent_samples: DatasetSampleMetadata[];
+}
+
+export interface SyntheticCategorySpec {
+  label: string;
+  target_50k: number;
+  pilot_default: number;
+  languages: string[];
+  document_type: string;
+  layout: string;
+  font_track: string;
+  data_origin: string;
+}
+
+export interface PublicDatasetSpecItem {
+  id: string;
+  name: string;
+  source_platform: string;
+  repo_id: string;
+  source_url: string;
+  license: string;
+  commercial_use_allowed: boolean;
+  license_notes: string;
+  languages: string[];
+  script_type: string;
+  data_origin: string;
+  domain: string;
+  version: string;
+  annotation_format: string;
+}
+
+export interface GeneratorOptionsResponse {
+  categories: Record<string, SyntheticCategorySpec>;
+  presets: Record<string, Record<string, number>>;
+  fonts: Record<string, Array<{ name: string; path: string }>>;
+  public_datasets: PublicDatasetSpecItem[];
+  recent_jobs: GeneratorJobStatus[];
+}
+
+export interface GeneratorPreviewItem {
+  sample_id: string;
+  category: string;
+  image_data_uri: string;
+  document_type: string;
+  languages: string[];
+  data_origin: string;
+  is_genuine_handwriting: boolean;
+  text: string;
+  fields: Record<string, any>;
+  boxes: BoundingBoxAnnotation[];
+}
+
+export interface GeneratorJobStatus {
+  job_id: string;
+  status: 'queued' | 'running' | 'completed' | 'failed';
+  generated_count: number;
+  total_target: number;
+  progress_percent: number;
+  current_category: string;
+  elapsed_seconds: number;
+  output_dir: string;
+  summary?: Record<string, any> | null;
+  previews?: GeneratorPreviewItem[];
+  bundle_export?: Record<string, any> | null;
+  error?: string | null;
 }

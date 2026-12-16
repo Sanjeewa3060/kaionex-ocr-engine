@@ -11,6 +11,7 @@ from app.core.exceptions import AuthorizationError
 from app.security.auth import AuthenticatedUser, SupabaseAuthVerifier
 from app.security.rate_limiter import SlidingWindowRateLimiter
 from app.security.subscriptions import SubscriptionManager
+from app.services.generator_jobs import SyntheticGeneratorJobManager
 from app.services.job_store import AsyncJobStore
 from app.services.pipeline import OCRDocumentPipeline
 from app.services.studio_store import StudioDatasetStore
@@ -80,6 +81,15 @@ def get_studio_store(request: Request) -> StudioDatasetStore | SupabaseStudioSto
         store = build_studio_store(settings)
         request.app.state.studio_store = store
     return store
+
+
+def get_generator_job_manager(request: Request) -> SyntheticGeneratorJobManager:
+    mgr = getattr(request.app.state, "generator_job_manager", None)
+    if mgr is None:
+        settings = get_app_settings(request)
+        mgr = SyntheticGeneratorJobManager(root_dir=f"{settings.studio_data_dir}/generated")
+        request.app.state.generator_job_manager = mgr
+    return mgr
 
 
 async def require_authenticated_user(

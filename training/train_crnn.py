@@ -83,12 +83,31 @@ def train_crnn(config: CRNNTrainingConfig) -> dict[str, object]:
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, config.epochs))
 
     config.output_dir.mkdir(parents=True, exist_ok=True)
+    last_ckpt_path = config.output_dir / "last_crnn.pt"
+    best_ckpt_path = config.output_dir / "best_crnn.pt"
+
+    start_epoch = 1
     best_val_cer = float("inf")
     epochs_without_improvement = 0
     stopped_early = False
+    resumed_from: str | None = None
     history: list[dict[str, float]] = []
 
-    for epoch in range(1, config.epochs + 1):
+    resume_candidate = config.resume_from_checkpoint or (last_ckpt_path if config.auto_resume and last_ckpt_path.is_file() else None)
+    if resume_candidate and Path(resume_candidate).is_file():
+        ckpt = torch.load(resume_candidate, map_location=device, weights_only=False)
+        model.load_state_dict(ckpt["model_state_dict"])
+        if "optimizer_state_dict" in ckpt:
+            optimizer.load_state_dict(ckpt["optimizer_state_dict"])
+        if "scheduler_state_dict" in ckpt:
+            scheduler.load_state_dict(ckpt["scheduler_state_dict"])
+        start_epoch = int(ckpt.get("epoch", 0)) + 1
+        best_val_cer = float(ckpt.get("best_val_cer", ckpt.get("val_cer", float("inf"))))
+        epochs_without_improvement = int(ckpt.get("epochs_without_improvement", 0))
+        history = list(ckpt.get("history", []))
+        resumed_from = str(resume_candidate)
+
+    for epoch in range(start_epoch, config.epochs + 1):
         model.train()
         running_loss = 0.0
         batches = 0
@@ -129,24 +148,44 @@ def train_crnn(config: CRNNTrainingConfig) -> dict[str, object]:
         if val_cer < best_val_cer:
             best_val_cer = val_cer
             epochs_without_improvement = 0
-            ckpt_path = config.output_dir / "best_crnn.pt"
             torch.save(
                 {
                     "version": config.model_version,
                     "epoch": epoch,
                     "val_cer": best_val_cer,
+                    "best_val_cer": best_val_cer,
                     "vocab_tokens": vocab.tokens,
                     "hidden_size": config.hidden_size,
                     "img_height": config.img_height,
                     "model_state_dict": model.state_dict(),
                 },
-                ckpt_path,
+                best_ckpt_path,
             )
         else:
             epochs_without_improvement += 1
-            if epochs_without_improvement >= config.early_stopping_patience:
-                stopped_early = True
-                break
+
+        # Always save recoverable `last_crnn.pt` checkpoint for Colab/Kaggle session interruption recovery
+        torch.save(
+            {
+                "version": config.model_version,
+                "epoch": epoch,
+                "val_cer": val_cer,
+                "best_val_cer": best_val_cer,
+                "epochs_without_improvement": epochs_without_improvement,
+                "history": history,
+                "vocab_tokens": vocab.tokens,
+                "hidden_size": config.hidden_size,
+                "img_height": config.img_height,
+                "model_state_dict": model.state_dict(),
+                "optimizer_state_dict": optimizer.state_dict(),
+                "scheduler_state_dict": scheduler.state_dict(),
+            },
+            last_ckpt_path,
+        )
+
+        if epochs_without_improvement >= config.early_stopping_patience:
+            stopped_early = True
+            break
 
     summary = {
         "model_version": config.model_version,
@@ -155,7 +194,9 @@ def train_crnn(config: CRNNTrainingConfig) -> dict[str, object]:
         "vocab_coverage_ratio": coverage.coverage_ratio,
         "missing_characters": coverage.missing_characters,
         "best_val_cer": round(best_val_cer, 5),
-        "best_checkpoint": str(config.output_dir / "best_crnn.pt"),
+        "best_checkpoint": str(best_ckpt_path),
+        "last_checkpoint": str(last_ckpt_path),
+        "resumed_from": resumed_from,
         "stopped_early": stopped_early,
         "epochs_completed": len(history),
         "history": history,
@@ -175,6 +216,7 @@ def main() -> None:
     parser.add_argument("--epochs", type=int, default=30)
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--lr", type=float, default=1e-3)
+    parser.add_argument("--resume-from", type=Path, default=None, help="Path to last_crnn.pt to resume interrupted training")
     args = parser.parse_args()
 
     cfg = CRNNTrainingConfig(
@@ -184,6 +226,7 @@ def main() -> None:
         epochs=args.epochs,
         batch_size=args.batch_size,
         learning_rate=args.lr,
+        resume_from_checkpoint=args.resume_from,
     )
     summary = train_crnn(cfg)
     print(json.dumps(summary, indent=2, ensure_ascii=False))

@@ -180,3 +180,44 @@ class StudioOverviewResponse(BaseModel):
     colab_notebooks: list[dict[str, str]]
     supabase_status: dict[str, Any]
     recent_samples: list[DatasetSampleMetadata]
+
+
+class SyntheticAugmentationConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    thermal_fade: bool = True
+    skew: bool = True
+    blur: bool = True
+    gaussian_noise: bool = True
+    paper_tint: bool = True
+
+
+class SyntheticGenerationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    category_counts: dict[str, int] = Field(
+        default_factory=lambda: {
+            "tamil_text_lines": 100,
+            "sinhala_text_lines": 100,
+            "english_text_lines": 100,
+            "financial_numerical": 100,
+            "sri_lankan_bus_tickets": 100,
+            "shop_receipts": 100,
+            "railway_tickets": 100,
+            "utility_bills": 100,
+        }
+    )
+    font_overrides: dict[str, str] = Field(default_factory=dict)
+    augmentations: SyntheticAugmentationConfig = Field(default_factory=SyntheticAugmentationConfig)
+    writers_per_category: int = Field(default=12, ge=3, le=500)
+    seed: int = 42
+    dataset_version: str = "0.3.0-synthetic"
+
+
+class PublicDatasetImportRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    dataset_id: str
+    max_samples: int = Field(default=25, ge=1, le=500)
+    split: str | None = None

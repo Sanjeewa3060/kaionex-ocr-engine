@@ -42,36 +42,44 @@ Collect real, authorized, anonymized, or synthetic Sri Lankan documents using **
 
 ---
 
-## 3. Step-by-Step Studio-to-Training Pipeline (v0.3.0 CLI Tooling)
+## 3. Step-by-Step Studio-to-Training Pipeline (v0.3.0 Complete Tooling)
 
-1. **Bootstrap & Verify Training Pipeline Locally (Synthetic Tamil/Sinhala/English/Numeric)**:
+1. **Automated Synthetic Dataset Generation (Pilot 800 → Full 50,000 Target)**:
+   - Launch via **KAIONEX OCR Studio** (`http://localhost:5173` → **Dataset Generator** tab) OR CLI:
    ```powershell
-   # Generate writer-disjoint synthetic line crops (gitignored under tmp/)
-   python -m training.synthetic_corpus --output-dir tmp/v030_synthetic_corpus --samples-per-track 24
+   # Phase 3 Pilot Validation (100/category = 800 samples across all 8 Sri Lankan tracks)
+   python -m training.synthetic_corpus --output-dir tmp/v030_pilot_800 --preset pilot_800 --seed 42
 
-   # Audit leakage, SHA-256 duplicates, consent, and Unicode NFC vocab coverage
-   python -m training.dataset_auditor --splits-dir tmp/v030_synthetic_corpus/splits
+   # Scale to Full 50,000 Target (10k TA, 10k SI, 5k EN, 5k Num, 5k Bus, 10k Shop Receipts, 2.5k Rail, 2.5k Utility)
+   python -m training.synthetic_corpus --output-dir tmp/v030_full_50k --preset full_50k --seed 42
    ```
-   > Synthetic corpora pass pipeline smoke checks (`ready_for_synthetic_pipeline_smoke: true`) while honestly reporting `ready_for_production_gpu_training: false` until real human-collected Sri Lankan datasets meet minimum thresholds.
+   - **Verified 800-Sample Pilot Metrics (`2026-12-16`)**: `800` samples generated in `27.11s` (`29.5 samples/sec`; ~`28.2 min` projected for `50,000` samples on local CPU), `train: 545 / val: 108 / test: 147` across `276` writer/template groups, **`0` group leakage**, **`0` SHA-256 duplicate leakage**, **`100.0%` Unicode NFC & `MultilingualVocab` coverage** across English (`600`), Tamil (`100`), and Sinhala (`100`).
+   - **Provenance Separation**: Every generated sample is explicitly tagged `data_origin="synthetic_printed"` or `"synthetic_handwritten_style"` (`is_genuine_handwriting=False`) and `ready_for_production_gpu_training=False` until combined with human-collected Sri Lankan handwriting.
 
-2. **Collect, Annotate & Independently Approve Real Sri Lankan Documents in OCR Studio (`http://localhost:5173`)**:
-   - Sign in as `annotator` (or `admin`): upload consented mobile photos (varied lighting, slight creases, faded thermal ink) with anonymous `writer_id` (`writer_ta_001`, `merchant_cargills_03`, `template_sltb_138`).
-   - Draw tight line-level bounding boxes in **Annotations** (`text_line`, `handwritten_line`, `total_amount`, `ticket_fare`, `date`) and save UTF-8 NFC draft transcriptions (`in_review`).
+2. **Commercially Permitted Public Dataset Import (`docs/PUBLIC_DATASETS_REPORT.md`)**:
+   ```powershell
+   python -m training.public_datasets --list --commercial-only
+   python -m training.public_datasets --import-id cord_v2 --max-samples 50 --output-dir tmp/public_datasets
+   ```
+   - Enforces `require_commercial_license=True` by default, automatically blocking research-only datasets (`IAM`, `FUNSD`, `IIIT-Indic-HW`, `uTHCD`).
+
+3. **Collect, Annotate & Independently Approve Real Sri Lankan Documents in OCR Studio (`http://localhost:5173`)**:
+   - Sign in as `annotator` (or `admin`): upload consented, PII-masked mobile photos with anonymous `writer_id` (`writer_ta_001`, `merchant_cargills_03`, `template_sltb_138`).
+   - Draw tight line-level bounding boxes in **Annotations** and save UTF-8 NFC draft transcriptions (`in_review`).
    - Sign in as an independent `reviewer` (or `admin`): verify and click **Approve Ground Truth** (`POST /api/v1/studio/datasets/{sample_id}/review`).
 
-3. **Export Audited Training Bundle Directly from Live Supabase (`omioybukqgnhvgbnompt`)**:
+4. **Export Audited Training Bundle Directly from Live Supabase (`omioybukqgnhvgbnompt`)**:
    ```powershell
    python training/export_supabase_bundle.py --output-dir tmp/v030_training_bundles/v0.3.0 --dataset-version 0.3.0
    ```
-   - Exports **only** `approved_ground_truth` rows with valid DB consent, downloads private images from `ocr-training-datasets` into gitignored `tmp/`, crops line boxes, builds writer-disjoint `train`/`val`/`test` JSONL manifests, generates the PaddleOCR custom multilingual dictionary + YAML bundle, and writes `readiness_report.json`.
 
-4. **GPU Training (Requires Explicit Approval Before Starting)**:
-   - Upload the audited private bundle to encrypted Google Drive.
-   - Run Colab notebooks in order: `04` (numerical amounts) → `01` (Tamil CRNN) → `02` (Sinhala CRNN) → `03` (English TrOCR/CRNN) → `05` (PaddleOCR printed).
+5. **Google Colab & Kaggle GPU Training (Requires Explicit User Approval Before Large Runs)**:
+   - All 5 notebooks (`notebooks/01`–`05`) auto-detect **Google Colab** vs. **Kaggle**, log GPU VRAM, save recoverable `last_crnn.pt` checkpoints every epoch (`auto_resume=True` / `--resume-from`), evaluate CER/WER/amount accuracy, and export verified ONNX models (`max_abs_diff < 1e-3`).
 
-5. **Promotion Quality Gates (v0.3.0 Release Criteria)**:
-   - Printed English/Tamil/Sinhala: Exact Amount Accuracy >= 92%, Field F1 >= 0.90 on held-out merchants.
-   - Bus/Railway Tickets: Fare Accuracy >= 90% on faded thermal tickets.
-   - Handwritten Tamil/Sinhala/English: CER <= 0.15, Exact Amount Accuracy >= 88% on unseen writers.
-   - ONNX Runtime export parity verified (`max_abs_diff < 1e-3`) and CPU latency <= 3.5s/page.
-   - Update `OCR_HANDWRITING_CHECKPOINT_PATH`, re-run `python -m evaluation.benchmark`, and publish updated `EVALUATION_REPORT.md` & `MODEL_CARD.md`.
+6. **Phase 6 Model Evaluation & Promotion Gate (`evaluation/compare_experiments.py`)**:
+   - Compare **`pretrained_baseline`** vs. **`synthetic_only`** vs. **`hybrid_synthetic_plus_real`** on a strictly independent held-out real-world Sri Lankan test manifest with hard zero-leakage verification (`group_id` + `sha256`).
+   - **Promotion Quality Gates (`auto_deploy_blocked: True`)**:
+     - Printed English/Tamil/Sinhala: Exact Amount Accuracy >= 92%, Field F1 >= 0.90 on held-out merchants.
+     - Bus/Railway Tickets: Fare Accuracy >= 90% on faded thermal tickets.
+     - Handwritten Tamil/Sinhala/English: CER <= 0.15, Exact Amount Accuracy >= 88% on unseen writers.
+     - ONNX Runtime export parity verified (`max_abs_diff < 1e-3`) and CPU latency <= 3.5s/page.

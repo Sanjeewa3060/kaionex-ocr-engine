@@ -25,6 +25,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.dependencies import (
     get_app_settings,
+    get_generator_job_manager,
     get_ocr_pipeline,
     get_registry,
     get_studio_store,
@@ -34,7 +35,7 @@ from app.api.dependencies import (
     require_studio_staff,
 )
 from app.core.config import Settings
-from app.core.exceptions import ProcessingTimeoutError
+from app.core.exceptions import AuthorizationError, ProcessingTimeoutError, ValidationError
 from app.schemas.common import DocumentType, LanguageCode, TextScriptType
 from app.schemas.studio import (
     AnnotationReviewRequest,
@@ -47,15 +48,25 @@ from app.schemas.studio import (
     DatasetSplitRequest,
     DatasetStatsResponse,
     ManualCorrectionRequest,
+    PublicDatasetImportRequest,
     StudioOCRTestResponse,
     StudioOverviewResponse,
+    SyntheticGenerationRequest,
     TrainingConfigValidationRequest,
 )
 from app.security.auth import AuthenticatedUser
 from app.security.file_validator import validate_uploaded_image
+from app.services.generator_jobs import SyntheticGeneratorJobManager
 from app.services.pipeline import OCRDocumentPipeline
 from app.services.studio_store import StudioDatasetStore
 from models.registry import ModelRegistry
+from training.public_datasets import import_public_dataset, list_public_datasets
+from training.synthetic_corpus import (
+    SYNTHETIC_CATEGORY_SPECS,
+    AugmentationOptions,
+    SyntheticDatasetConfig,
+    list_available_fonts,
+)
 
 router = APIRouter(prefix="/api/v1/studio", tags=["KAIONEX OCR Studio"])
 
@@ -502,3 +513,108 @@ async def studio_models(
             },
         ],
     }
+
+
+@router.get(
+    "/generator/options",
+    summary="List synthetic dataset categories, installed fonts, augmentation defaults, and public datasets",
+)
+async def studio_generator_options(
+    user: AuthenticatedUser = Depends(require_studio_staff),
+    jobs: SyntheticGeneratorJobManager = Depends(get_generator_job_manager),
+) -> dict[str, Any]:
+    return {
+        "categories": SYNTHETIC_CATEGORY_SPECS,
+        "presets": {
+            "pilot_800": {k: int(v["pilot_default"]) for k, v in SYNTHETIC_CATEGORY_SPECS.items()},
+            "medium_8000": {k: 1000 for k in SYNTHETIC_CATEGORY_SPECS},
+            "full_50k": {k: int(v["target_50k"]) for k, v in SYNTHETIC_CATEGORY_SPECS.items()},
+        },
+        "fonts": list_available_fonts(),
+        "public_datasets": list_public_datasets(commercial_only=False),
+        "recent_jobs": jobs.list_jobs(),
+    }
+
+
+@router.post(
+    "/generator/start",
+    summary="Launch an asynchronous synthetic Sri Lankan dataset generation job (admin only)",
+)
+async def studio_start_synthetic_generator(
+    payload: SyntheticGenerationRequest,
+    user: AuthenticatedUser = Depends(require_studio_admin),
+    jobs: SyntheticGeneratorJobManager = Depends(get_generator_job_manager),
+) -> dict[str, Any]:
+    try:
+        cfg = SyntheticDatasetConfig(
+            category_counts=payload.category_counts,
+            font_overrides=payload.font_overrides,
+            augmentations=AugmentationOptions(**payload.augmentations.model_dump()),
+            writers_per_category=payload.writers_per_category,
+            seed=payload.seed,
+            dataset_version=payload.dataset_version,
+        )
+        return jobs.start_job(cfg)
+    except ValueError as exc:
+        raise ValidationError(str(exc)) from exc
+
+
+@router.get(
+    "/generator/jobs/{job_id}",
+    summary="Poll synthetic dataset generation progress, quality audit report, and sample previews",
+)
+async def studio_get_generator_job(
+    job_id: str,
+    user: AuthenticatedUser = Depends(require_studio_staff),
+    jobs: SyntheticGeneratorJobManager = Depends(get_generator_job_manager),
+):
+    job = jobs.get_job(job_id, include_previews=True)
+    if job is None:
+        return JSONResponse(
+            status_code=404,
+            content={"error": {"code": "GENERATOR_JOB_NOT_FOUND", "message": f"Job '{job_id}' not found."}},
+        )
+    return job
+
+
+@router.post(
+    "/generator/jobs/{job_id}/export-bundle",
+    summary="Export CRNN JSONL + PaddleOCR YAML + custom dictionary training bundle from a completed job (admin only)",
+)
+async def studio_export_generator_bundle(
+    job_id: str,
+    user: AuthenticatedUser = Depends(require_studio_admin),
+    jobs: SyntheticGeneratorJobManager = Depends(get_generator_job_manager),
+) -> dict[str, Any]:
+    try:
+        return jobs.export_training_bundle(job_id)
+    except ValueError as exc:
+        raise ValidationError(str(exc)) from exc
+
+
+@router.post(
+    "/generator/public-datasets/import",
+    summary="Download and normalize a commercially permitted public OCR dataset into local gitignored storage (admin only)",
+)
+async def studio_import_public_dataset(
+    payload: PublicDatasetImportRequest,
+    user: AuthenticatedUser = Depends(require_studio_admin),
+    settings: Settings = Depends(get_app_settings),
+) -> dict[str, Any]:
+    out_dir = Path(settings.studio_data_dir) / "public_datasets"
+
+    def _run():
+        return import_public_dataset(
+            payload.dataset_id,
+            out_dir,
+            max_samples=payload.max_samples,
+            split=payload.split,
+            require_commercial_license=True,
+        )
+
+    try:
+        return await asyncio.to_thread(_run)
+    except PermissionError as exc:
+        raise AuthorizationError(str(exc)) from exc
+    except ValueError as exc:
+        raise ValidationError(str(exc)) from exc

@@ -222,3 +222,198 @@ def test_v030_supabase_bundle_exporter_filters_unapproved_and_unconsented(tmp_pa
     assert res["audit"]["group_leakage"] == {}
     assert Path(res["paddleocr_config"]).is_file()
     assert (out_dir / "readiness_report.json").is_file()
+
+
+def test_v030_public_datasets_license_guard_and_catalog():
+    import pytest
+
+    from training.public_datasets import CATALOG_BY_ID, import_public_dataset, list_public_datasets
+
+    all_ds = list_public_datasets(commercial_only=False)
+    comm_ds = list_public_datasets(commercial_only=True)
+    assert len(all_ds) >= 10
+    assert len(comm_ds) >= 6
+    assert CATALOG_BY_ID["cord_v2"].commercial_use_allowed is True
+    assert CATALOG_BY_ID["sinhala_ocr_synthetic"].commercial_use_allowed is True
+    assert CATALOG_BY_ID["tamil_ocr_benchmark"].commercial_use_allowed is True
+    assert CATALOG_BY_ID["english_handwriting_apache"].commercial_use_allowed is True
+
+    # Non-commercial / academic-only datasets MUST be blocked for commercial import
+    for blocked_id in ("iam_handwriting_line", "funsd_forms", "iiit_indic_hw_tamil", "uthcd_tamil"):
+        with pytest.raises(PermissionError):
+            import_public_dataset(blocked_id, Path("tmp/should_never_create"), max_samples=5, require_commercial_license=True)
+
+
+def test_v030_all_8_synthetic_categories_resume_training_and_phase6_comparator(tmp_path: Path):
+    import pytest
+
+    from evaluation.compare_experiments import build_comparison_report, score_predictions_against_manifest
+    from training.synthetic_corpus import (
+        SYNTHETIC_CATEGORY_SPECS,
+        SyntheticDatasetConfig,
+        generate_synthetic_dataset,
+    )
+
+    out_dir = tmp_path / "all8"
+    counts = {k: 4 for k in SYNTHETIC_CATEGORY_SPECS}
+    res = generate_synthetic_dataset(
+        out_dir,
+        SyntheticDatasetConfig(category_counts=counts, writers_per_category=4, seed=42),
+    )
+    assert res["total_samples"] == 32
+    assert res["contains_genuine_handwriting"] is False
+    assert res["audit"]["integrity_passed"] is True
+    assert res["audit"]["overall_vocab_coverage_ratio"] == 1.0
+    # Multi-line documents automatically produce normalized bounding boxes & LKR fields
+    multi_previews = [p for p in res["previews"] if p["category"] in {"shop_receipts", "sri_lankan_bus_tickets", "railway_tickets", "utility_bills"}]
+    assert len(multi_previews) >= 4
+    assert all(len(p["boxes"]) >= 5 for p in multi_previews)
+
+    # Verify interrupted training recovery (`last_crnn.pt` -> resume epoch 2)
+    splits_dir = Path(res["splits_dir"])
+    ckpt_dir = tmp_path / "resume_ckpt"
+    run1 = train_crnn(
+        CRNNTrainingConfig(
+            train_manifest=splits_dir / "train.jsonl",
+            val_manifest=splits_dir / "val.jsonl",
+            output_dir=ckpt_dir,
+            epochs=1,
+            batch_size=4,
+            hidden_size=64,
+            device="cpu",
+            auto_resume=False,
+        )
+    )
+    assert run1["epochs_completed"] == 1
+    assert Path(str(run1["last_checkpoint"])).is_file()
+
+    run2 = train_crnn(
+        CRNNTrainingConfig(
+            train_manifest=splits_dir / "train.jsonl",
+            val_manifest=splits_dir / "val.jsonl",
+            output_dir=ckpt_dir,
+            epochs=2,
+            batch_size=4,
+            hidden_size=64,
+            device="cpu",
+            auto_resume=True,
+        )
+    )
+    assert run2["epochs_completed"] == 2
+    assert run2["resumed_from"] is not None
+
+    # Phase 6 Comparison: zero-leakage succeeds & reports awaiting_gpu_training honestly
+    test_manifest = splits_dir / "test.jsonl"
+    test_rows = [json.loads(line) for line in test_manifest.read_text(encoding="utf-8").splitlines() if line.strip()]
+    preds = {r["sample_id"]: {"text": r["text"], "fields": r["fields"]} for r in test_rows}
+    baseline_scores = score_predictions_against_manifest(test_manifest, preds)
+    assert baseline_scores["mean_cer"] == 0.0
+
+    comp = build_comparison_report(
+        independent_test_manifest=test_manifest,
+        train_manifests=[splits_dir / "train.jsonl", splits_dir / "val.jsonl"],
+        pretrained_metrics=baseline_scores,
+        output_json=tmp_path / "comparison.json",
+    )
+    assert comp["leakage_audit"]["passed"] is True
+    assert comp["experiments"]["synthetic_only"]["status"] == "awaiting_gpu_training"
+    assert comp["deployment_gate"]["auto_deploy_blocked"] is True
+
+    # Injecting train_manifest into test_manifest check MUST abort with ValueError
+    with pytest.raises(ValueError, match="leakage"):
+        build_comparison_report(
+            independent_test_manifest=splits_dir / "train.jsonl",
+            train_manifests=[splits_dir / "train.jsonl"],
+        )
+
+
+def test_v030_studio_generator_endpoints_rbac_and_notebooks(tmp_path: Path):
+    import time
+
+    from fastapi.testclient import TestClient
+
+    from app.core.config import Settings
+    from app.main import create_app
+    from tests.conftest import mint_test_jwt
+
+    secret = "kaionex-v030-gen-test-secret-32b!!"
+    settings = Settings(
+        app_env="test",
+        auth_mode="supabase",
+        dev_jwt_secret=secret,
+        studio_storage_backend="sqlite",
+        subscription_backend="memory",
+        supabase_secret_key="",
+        studio_data_dir=str(tmp_path / "studio_gen"),
+        ocr_printed_backend="rapidocr",
+    )
+    app = create_app(settings=settings, warmup_models=False)
+    adm_hdrs = {"Authorization": f"Bearer {mint_test_jwt(secret, user_id='adm-1', studio_role='admin')}"}
+    ann_hdrs = {"Authorization": f"Bearer {mint_test_jwt(secret, user_id='ann-1', studio_role='annotator')}"}
+
+    with TestClient(app) as client:
+        # Staff can read generator options
+        r_opt = client.get("/api/v1/studio/generator/options", headers=ann_hdrs)
+        assert r_opt.status_code == 200
+        assert len(r_opt.json()["categories"]) == 8
+        assert sum(r_opt.json()["presets"]["full_50k"].values()) == 50000
+
+        # Annotator CANNOT launch generation or import public datasets (admin only)
+        assert client.post("/api/v1/studio/generator/start", headers=ann_hdrs, json={}).status_code == 403
+        assert (
+            client.post(
+                "/api/v1/studio/generator/public-datasets/import",
+                headers=ann_hdrs,
+                json={"dataset_id": "cord_v2", "max_samples": 5},
+            ).status_code
+            == 403
+        )
+
+        # Admin blocked from importing non-commercial FUNSD dataset (403)
+        r_nc = client.post(
+            "/api/v1/studio/generator/public-datasets/import",
+            headers=adm_hdrs,
+            json={"dataset_id": "funsd_forms", "max_samples": 5},
+        )
+        assert r_nc.status_code == 403
+
+        # Admin launches tiny synthetic job -> polls to completed -> exports bundle
+        r_start = client.post(
+            "/api/v1/studio/generator/start",
+            headers=adm_hdrs,
+            json={
+                "category_counts": {"tamil_text_lines": 4, "shop_receipts": 4},
+                "writers_per_category": 4,
+                "dataset_version": "0.3.0-api-test",
+            },
+        )
+        assert r_start.status_code == 200
+        job_id = r_start.json()["job_id"]
+
+        job_body = {}
+        for _ in range(40):
+            job_body = client.get(f"/api/v1/studio/generator/jobs/{job_id}", headers=adm_hdrs).json()
+            if job_body["status"] in {"completed", "failed"}:
+                break
+            time.sleep(0.15)
+        assert job_body["status"] == "completed"
+        assert job_body["generated_count"] == 8
+        assert len(job_body["previews"]) >= 2
+
+        r_exp = client.post(f"/api/v1/studio/generator/jobs/{job_id}/export-bundle", headers=adm_hdrs)
+        assert r_exp.status_code == 200
+        assert Path(r_exp.json()["paddleocr_config"]).is_file()
+
+    # Validate all 5 Colab/Kaggle notebooks are valid JSON with GPU & resume support
+    for nb_name in (
+        "01_tamil_handwriting_crnn_colab.ipynb",
+        "02_sinhala_handwriting_crnn_colab.ipynb",
+        "03_english_handwriting_trocr_crnn_colab.ipynb",
+        "04_handwritten_numerical_amounts_colab.ipynb",
+        "05_printed_financial_paddleocr_colab.ipynb",
+    ):
+        nb = json.loads((Path("notebooks") / nb_name).read_text(encoding="utf-8"))
+        assert nb["nbformat"] == 4
+        joined = "\n".join("".join(c["source"]) for c in nb["cells"])
+        assert "IS_KAGGLE" in joined and "IS_COLAB" in joined and "GPU_AVAILABLE" in joined
+

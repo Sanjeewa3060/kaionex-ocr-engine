@@ -6,6 +6,8 @@ import type {
   DatasetSampleDetail,
   DatasetSampleMetadata,
   DatasetStatsResponse,
+  GeneratorJobStatus,
+  GeneratorOptionsResponse,
   StudioOCRTestResponse,
   StudioOverviewResponse,
   StudioSettingsConfig,
@@ -289,6 +291,55 @@ export class StudioApiClient {
 
   public getModels() {
     return this.request<Record<string, any>>('/api/v1/studio/models');
+  }
+
+  public getGeneratorOptions(): Promise<GeneratorOptionsResponse> {
+    return this.request<GeneratorOptionsResponse>('/api/v1/studio/generator/options');
+  }
+
+  public startSyntheticGeneration(payload: {
+    category_counts: Record<string, number>;
+    font_overrides: Record<string, string>;
+    augmentations: {
+      enabled: boolean;
+      thermal_fade: boolean;
+      skew: boolean;
+      blur: boolean;
+      gaussian_noise: boolean;
+      paper_tint: boolean;
+    };
+    writers_per_category: number;
+    seed: number;
+    dataset_version: string;
+  }): Promise<GeneratorJobStatus> {
+    return this.request<GeneratorJobStatus>('/api/v1/studio/generator/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  }
+
+  public getGeneratorJob(jobId: string): Promise<GeneratorJobStatus> {
+    return this.request<GeneratorJobStatus>(`/api/v1/studio/generator/jobs/${encodeURIComponent(jobId)}`);
+  }
+
+  public exportGeneratorBundle(jobId: string): Promise<Record<string, any>> {
+    return this.request<Record<string, any>>(
+      `/api/v1/studio/generator/jobs/${encodeURIComponent(jobId)}/export-bundle`,
+      { method: 'POST' },
+    );
+  }
+
+  public importPublicDataset(payload: {
+    dataset_id: string;
+    max_samples: number;
+    split?: string | null;
+  }): Promise<Record<string, any>> {
+    return this.request<Record<string, any>>('/api/v1/studio/generator/public-datasets/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
   }
 
   public async rawEndpointCall(
