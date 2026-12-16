@@ -2,6 +2,14 @@
 
 All notable changes to **KAIONEX OCR Engine** are documented in this file.
 
+## [0.4.0-dev] — 2026-12-16 (branch `feature/local-training-v0.4.0`)
+
+### Added
+- **Local Conda (`kaionex-ocr`, Python 3.11.18) & RTX 3050 CUDA Jupyter Setup**: Verified hardware (`AMD Ryzen 7 7435HS` 8C/16T, `NVIDIA GeForce RTX 3050 Laptop GPU` 4 GB VRAM, Driver 591.86 / CUDA 13.1), installed compatible CUDA PyTorch (`torch 2.7.1+cu118`), OpenCV, ONNX Runtime, Matplotlib, tqdm, and RapidOCR into `kaionex-ocr` without modifying `base`, and registered the `Python (KAIONEX OCR)` Jupyter kernel.
+- **7 Local Jupyter Training & Evaluation Notebooks (`notebooks/local/`, `scripts/build_v040_local_notebooks.py`)**: Created `00_hardware_and_environment_check.ipynb`, `01_financial_numerical_training.ipynb` (configured for `tmp/v030_colab_bundles/kaionex_v030_02_financial_numerical.zip`, 3,500/625/875 splits, initial 3-epoch experimental run with live progress, loss/CER graphs, checkpoint recovery, ONNX export & parity, and RapidOCR head-to-head eval), `02_tamil_ocr_training.ipynb`, `03_sinhala_ocr_training.ipynb`, `04_english_ocr_training.ipynb`, `05_printed_financial_ocr_training.ipynb`, and `06_model_evaluation_and_onnx_export.ipynb`.
+- **Enhanced CRNN Trainer & Head-to-Head Evaluator (`training/train_crnn.py`, `training/dataset_manager.py`, `evaluation/head_to_head.py`)**: Added CUDA AMP mixed precision (FP32 CTCLoss), portable `dataset_root` resolution for ZIP bundles, live `training_status.json` & `training_history.json` persistence (train/val loss, CER, WER, exact match, peak VRAM), and identical-sample, identical-metric RapidOCR vs Custom CRNN (PyTorch + ONNX) comparison (`exact_numerical_accuracy`, `pytorch_vs_onnx_exact_agreement`).
+- **KAIONEX OCR Studio Model Training Dashboard (`app/services/training_dashboard.py`, `GET /api/v1/studio/training/dashboard`, `studio/src/components/TrainingPanel.tsx`)**: Added live Model Training Dashboard displaying 50k dataset statistics, 5 bundle tracks, active local training progress, interactive SVG Train/Val Loss & CER charts, RapidOCR vs Custom Model comparison table, available `.pt`/`.onnx` checkpoints, model version history, experimental status badges (`experimental_not_deployed`, `auto_deploy_blocked: true`), and all 7 local Jupyter notebooks (`43/43 pytest` passing; Studio TypeScript + Vite build 0 errors).
+
 ## [0.3.0-dev] — 2026-12-16 (branch `feature/multilingual-dataset-v0.3.0`)
 
 ### Added & Verified

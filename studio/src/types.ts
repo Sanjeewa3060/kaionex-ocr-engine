@@ -343,3 +343,104 @@ export interface GeneratorJobStatus {
   bundle_export?: Record<string, any> | null;
   error?: string | null;
 }
+
+export interface TrainingHistoryPoint {
+  epoch: number;
+  train_loss: number;
+  val_loss?: number;
+  val_cer: number;
+  val_wer?: number;
+  val_exact_match?: number;
+  lr?: number;
+  epoch_seconds?: number;
+  peak_vram_mb?: number;
+}
+
+export interface TrainingCheckpointItem {
+  run_name: string;
+  filename: string;
+  path: string;
+  format: 'pytorch' | 'onnx';
+  size_mb: number;
+  modified_at: string;
+}
+
+export interface LocalTrainingRunItem {
+  run_name: string;
+  model_version: string;
+  status: string;
+  experimental_status: string;
+  auto_deploy_blocked: boolean;
+  device: string;
+  gpu_name?: string | null;
+  current_epoch: number;
+  total_epochs: number;
+  progress_percent: number;
+  best_val_cer?: number | null;
+  best_val_exact_match?: number | null;
+  elapsed_seconds: number;
+  updated_at?: string | null;
+  history: TrainingHistoryPoint[];
+  checkpoints: TrainingCheckpointItem[];
+  onnx_verified: boolean;
+  evaluation?: Record<string, any> | null;
+}
+
+export interface TrainingDashboardResponse {
+  generated_at: string;
+  experimental_policy: {
+    auto_deploy_blocked: boolean;
+    conda_environment: string;
+    jupyter_kernel: string;
+    status_summary: string;
+  };
+  dataset_statistics: {
+    synthetic_total_samples: number;
+    synthetic_audit_passed: boolean;
+    unicode_shaping_backend: string;
+    per_category_counts: Record<string, number>;
+    split_counts: Record<string, number>;
+    total_bundle_zip_mb: number;
+    bundle_tracks: Array<{
+      track_id: string;
+      priority: number;
+      title: string;
+      total_samples: number;
+      split_counts: Record<string, number>;
+      included_public_datasets: string[];
+      data_origin_counts: Record<string, number>;
+      integrity_passed: boolean;
+      zip_size_mb: number;
+    }>;
+  };
+  active_training_progress: LocalTrainingRunItem | null;
+  training_runs: LocalTrainingRunItem[];
+  model_comparison: Array<{
+    model_name: string;
+    model_type: string;
+    status: string;
+    sample_count?: number | null;
+    mean_cer?: number | null;
+    mean_wer?: number | null;
+    exact_string_accuracy?: number | null;
+    exact_numerical_accuracy?: number | null;
+    mean_latency_ms?: number | null;
+    pytorch_vs_onnx_agreement?: number | null;
+    experimental_status: string;
+  }>;
+  available_checkpoints: TrainingCheckpointItem[];
+  model_version_history: Array<{
+    version: string;
+    architecture: string;
+    status: string;
+    deployed: boolean;
+    best_val_cer?: number | null;
+    onnx_verified?: boolean;
+    notes: string;
+  }>;
+  local_notebooks: Array<{
+    name: string;
+    path: string;
+    size_kb: number;
+  }>;
+}

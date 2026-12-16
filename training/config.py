@@ -28,6 +28,9 @@ class CRNNTrainingConfig:
     seed: int = 42
     augment_train: bool = True
     device: str = "auto"
+    dataset_root: Path | None = None
+    cpu_threads: int | None = None
+    use_amp: bool = True
     resume_from_checkpoint: Path | None = None
     auto_resume: bool = True
 

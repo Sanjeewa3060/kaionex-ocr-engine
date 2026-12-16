@@ -57,7 +57,7 @@ const NAV_ITEMS: Array<{
   { id: 'datasets', label: 'Datasets', icon: Database },
   { id: 'generator', label: 'Dataset Generator', icon: Sparkles },
   { id: 'annotations', label: 'Annotations', icon: PenTool },
-  { id: 'training', label: 'Training Config', icon: Cpu },
+  { id: 'training', label: 'Model Training', icon: Cpu },
   { id: 'evaluations', label: 'Evaluations', icon: BarChart3 },
   { id: 'api-tester', label: 'API Tester', icon: Send },
   { id: 'models', label: 'Model Versions', icon: Boxes },

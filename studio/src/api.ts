@@ -11,6 +11,7 @@ import type {
   StudioOCRTestResponse,
   StudioOverviewResponse,
   StudioSettingsConfig,
+  TrainingDashboardResponse,
   VerifiedUserProfile,
 } from './types';
 
@@ -267,6 +268,10 @@ export class StudioApiClient {
 
   public getTrainingConfigs() {
     return this.request<Record<string, any>>('/api/v1/studio/training/configs');
+  }
+
+  public getTrainingDashboard(): Promise<TrainingDashboardResponse> {
+    return this.request<TrainingDashboardResponse>('/api/v1/studio/training/dashboard');
   }
 
   public validateTrainingConfig(payload: Record<string, unknown>) {

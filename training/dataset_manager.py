@@ -233,8 +233,11 @@ class TextLineCTCDataset(Dataset):
         img_height: int = 48,
         max_width: int = 512,
         augment: bool = False,
+        dataset_root: str | Path | None = None,
+        max_samples: int | None = None,
     ) -> None:
         self.manifest_path = Path(manifest_jsonl)
+        self.dataset_root = Path(dataset_root) if dataset_root is not None else self.manifest_path.parent.parent
         self.vocab = vocab
         self.img_height = img_height
         self.max_width = max_width
@@ -248,15 +251,30 @@ class TextLineCTCDataset(Dataset):
                 row = json.loads(line)
                 if row.get("text") and row.get("image_path"):
                     self.samples.append(row)
+                    if max_samples is not None and len(self.samples) >= max_samples:
+                        break
+
+    def resolve_image_path(self, raw_path: str) -> Path:
+        p = Path(raw_path)
+        if p.is_file():
+            return p
+        candidate = self.dataset_root / p
+        if candidate.is_file():
+            return candidate
+        alt = self.manifest_path.parent / p
+        if alt.is_file():
+            return alt
+        return p
 
     def __len__(self) -> int:
         return len(self.samples)
 
     def __getitem__(self, idx: int) -> tuple[torch.Tensor, torch.Tensor, str]:
         row = self.samples[idx]
-        img = cv2.imread(row["image_path"], cv2.IMREAD_GRAYSCALE)
+        img_path = self.resolve_image_path(str(row["image_path"]))
+        img = cv2.imread(str(img_path), cv2.IMREAD_GRAYSCALE)
         if img is None:
-            raise FileNotFoundError(f"Training image missing: {row['image_path']}")
+            raise FileNotFoundError(f"Training image missing: {img_path}")
         if self.augment:
             img = apply_document_augmentations(img)
 

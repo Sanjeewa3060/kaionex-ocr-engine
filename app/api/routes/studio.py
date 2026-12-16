@@ -412,9 +412,19 @@ async def studio_training_configs(
             "unique_writers": stats.unique_writers,
             "minimum_recommended_samples_per_script": 200,
             "ready_for_production_training": stats.approved_ground_truth_count >= 200 and stats.unique_writers >= 15,
-            "gpu_training_policy": "Remote Colab/Kaggle GPU training requires explicit user approval; never auto-launched.",
+            "gpu_training_policy": "Local & cloud GPU training require explicit user approval; never auto-launched.",
         },
     }
+
+
+@router.get("/training/dashboard", summary="Live local Model Training Dashboard (datasets, progress, loss curves, checkpoints, comparisons)")
+async def studio_training_dashboard(
+    user: AuthenticatedUser = Depends(require_studio_staff),
+    settings: Settings = Depends(get_app_settings),
+) -> dict[str, Any]:
+    from app.services.training_dashboard import collect_training_dashboard
+
+    return collect_training_dashboard(active_model_version=settings.app_version)
 
 
 @router.post("/training/validate-config", summary="Validate model training hyperparameters and return Colab launch spec")
