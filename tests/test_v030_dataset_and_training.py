@@ -232,14 +232,17 @@ def test_v030_public_datasets_license_guard_and_catalog():
     all_ds = list_public_datasets(commercial_only=False)
     comm_ds = list_public_datasets(commercial_only=True)
     assert len(all_ds) >= 10
-    assert len(comm_ds) >= 6
+    assert len(comm_ds) >= 5
     assert CATALOG_BY_ID["cord_v2"].commercial_use_allowed is True
+    assert CATALOG_BY_ID["cord_v2"].upstream_license_verified is True
     assert CATALOG_BY_ID["sinhala_ocr_synthetic"].commercial_use_allowed is True
     assert CATALOG_BY_ID["tamil_ocr_benchmark"].commercial_use_allowed is True
     assert CATALOG_BY_ID["english_handwriting_apache"].commercial_use_allowed is True
+    assert CATALOG_BY_ID["english_handwriting_apache"].data_origin == "genuine_handwriting"
 
-    # Non-commercial / academic-only datasets MUST be blocked for commercial import
-    for blocked_id in ("iam_handwriting_line", "funsd_forms", "iiit_indic_hw_tamil", "uthcd_tamil"):
+    # Non-commercial, academic-only, and upstream-unclear (SROIE) datasets MUST be blocked for commercial import
+    for blocked_id in ("icdar2019_sroie", "iam_handwriting_line", "funsd_forms", "iiit_indic_hw_tamil", "uthcd_tamil"):
+        assert CATALOG_BY_ID[blocked_id].commercial_use_allowed is False
         with pytest.raises(PermissionError):
             import_public_dataset(blocked_id, Path("tmp/should_never_create"), max_samples=5, require_commercial_license=True)
 
@@ -416,4 +419,76 @@ def test_v030_studio_generator_endpoints_rbac_and_notebooks(tmp_path: Path):
         assert nb["nbformat"] == 4
         joined = "\n".join("".join(c["source"]) for c in nb["cells"])
         assert "IS_KAGGLE" in joined and "IS_COLAB" in joined and "GPU_AVAILABLE" in joined
+
+
+def test_v030_resumable_generation_and_portable_colab_zip_bundles(tmp_path: Path):
+    import zipfile
+
+    from training.prepare_colab_bundles import prepare_all_colab_bundles
+    from training.synthetic_corpus import SYNTHETIC_CATEGORY_SPECS, SyntheticDatasetConfig, generate_synthetic_dataset
+
+    synth_dir = tmp_path / "synth_resume"
+    # Phase A: partial generation (2 per category)
+    s1 = generate_synthetic_dataset(
+        synth_dir,
+        SyntheticDatasetConfig(
+            category_counts={k: 2 for k in SYNTHETIC_CATEGORY_SPECS},
+            writers_per_category=4,
+            seed=11,
+            resume=True,
+            workers=2,
+        ),
+    )
+    assert s1["total_samples"] == 16
+    assert s1["resumed_samples"] == 0
+
+    # Phase B: resume up to 4 per category -> 16 samples resumed, 16 newly generated
+    s2 = generate_synthetic_dataset(
+        synth_dir,
+        SyntheticDatasetConfig(
+            category_counts={k: 4 for k in SYNTHETIC_CATEGORY_SPECS},
+            writers_per_category=4,
+            seed=11,
+            resume=True,
+            workers=2,
+        ),
+    )
+    assert s2["total_samples"] == 32
+    assert s2["resumed_samples"] == 16
+    assert s2["audit"]["integrity_passed"] is True
+    assert s2["audit"]["bbox_verified_count"] > 0
+    assert s2["audit"]["bbox_violations"] == []
+
+    # Package portable Colab/Kaggle ZIP bundles across all 5 priority tracks
+    bundles_dir = tmp_path / "bundles"
+    master = prepare_all_colab_bundles(
+        synth_dir,
+        tmp_path / "empty_public",
+        bundles_dir,
+        create_zips=True,
+        seed=11,
+    )
+    assert master["all_audits_passed"] is True
+    assert master["total_tracks"] == 5
+
+    # Inspect Priority 1 (multi-line detection) and Priority 3 (Tamil recognition) ZIPs
+    t1 = next(t for t in master["tracks"] if t["track_id"] == "01_printed_receipts_and_tickets")
+    with zipfile.ZipFile(t1["zip_path"], "r") as zf:
+        names = set(zf.namelist())
+        assert "splits/train.jsonl" in names
+        assert "paddleocr/det_gt_train.txt" in names
+        assert "ATTRIBUTION.md" in names
+        assert "LICENSES.json" in names
+        first_row = json.loads(zf.read("splits/train.jsonl").decode("utf-8").splitlines()[0])
+        assert first_row["image_path"].startswith("images/")
+        assert first_row["image_path"] in names
+
+    t3 = next(t for t in master["tracks"] if t["track_id"] == "03_tamil_text_recognition")
+    with zipfile.ZipFile(t3["zip_path"], "r") as zf:
+        names = set(zf.namelist())
+        assert "paddleocr/rec_gt_train.txt" in names
+        rec_lines = zf.read("paddleocr/rec_gt_train.txt").decode("utf-8").splitlines()
+        assert len(rec_lines) > 0
+        assert all("\t" in ln for ln in rec_lines)
+
 

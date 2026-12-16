@@ -5,9 +5,12 @@
     "source_platform": "huggingface",
     "repo_id": "naver-clova-ix/cord-v2",
     "source_url": "https://huggingface.co/datasets/naver-clova-ix/cord-v2",
+    "upstream_source_url": "https://github.com/clovaai/cord",
     "license": "CC-BY-4.0",
+    "upstream_license_verified": true,
     "commercial_use_allowed": true,
-    "license_notes": "Verified live on Hugging Face Hub (`cc-by-4.0`, ungated). Commercial use permitted with NAVER Clova attribution.",
+    "attribution_text": "NAVER CLOVA AI Research — CORD: A Consolidated Receipt Dataset for Post-OCR Parsing (Park et al., 2019), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/).",
+    "license_notes": "Verified upstream at github.com/clovaai/cord (`CC-BY-4.0`) and Hugging Face Hub. Commercial use permitted with NAVER CLOVA attribution.",
     "languages": [
       "en"
     ],
@@ -19,51 +22,9 @@
     "default_split": "validation",
     "image_column": "image",
     "text_column": "ground_truth",
-    "parser": "cord_v2"
-  },
-  {
-    "id": "icdar2019_sroie",
-    "name": "ICDAR 2019 SROIE Scanned Receipts",
-    "source_platform": "huggingface",
-    "repo_id": "jsdnrs/ICDAR2019-SROIE",
-    "source_url": "https://huggingface.co/datasets/jsdnrs/ICDAR2019-SROIE",
-    "license": "CC-BY-4.0",
-    "commercial_use_allowed": true,
-    "license_notes": "Verified live on Hugging Face Hub (`cc-by-4.0`, ungated). Commercial use permitted with attribution.",
-    "languages": [
-      "en"
-    ],
-    "script_type": "printed",
-    "data_origin": "printed",
-    "domain": "financial_receipts",
-    "version": "2019.1",
-    "annotation_format": "sroie_entities_and_ocr_lines",
-    "default_split": "train",
-    "image_column": "image",
-    "text_column": "text",
-    "parser": "sroie"
-  },
-  {
-    "id": "sinhala_ocr_synthetic",
-    "name": "Sinhala OCR Synthetic Dataset (MIT)",
-    "source_platform": "huggingface",
-    "repo_id": "Suchinthana/Sinhala_OCR_Dataset_Synthetic",
-    "source_url": "https://huggingface.co/datasets/Suchinthana/Sinhala_OCR_Dataset_Synthetic",
-    "license": "MIT",
-    "commercial_use_allowed": true,
-    "license_notes": "Verified live on Hugging Face Hub (`mit`, ungated). Synthetic printed Sinhala lines; verify font provenance before redistribution.",
-    "languages": [
-      "si"
-    ],
-    "script_type": "printed",
-    "data_origin": "synthetic_printed",
-    "domain": "general_text_lines",
-    "version": "1.0",
-    "annotation_format": "image_text_pairs",
-    "default_split": "train",
-    "image_column": "image",
-    "text_column": "text",
-    "parser": "generic_text"
+    "parser": "cord_v2",
+    "repo_manifest_path": "",
+    "repo_image_prefix": ""
   },
   {
     "id": "tamil_ocr_benchmark",
@@ -71,9 +32,12 @@
     "source_platform": "huggingface",
     "repo_id": "mvbalaji/tamil-ocr-benchmark",
     "source_url": "https://huggingface.co/datasets/mvbalaji/tamil-ocr-benchmark",
+    "upstream_source_url": "https://huggingface.co/datasets/mvbalaji/tamil-ocr-benchmark",
     "license": "CC-BY-4.0",
+    "upstream_license_verified": true,
     "commercial_use_allowed": true,
-    "license_notes": "Verified live on Hugging Face Hub (`cc-by-4.0`, OFL 1.1 fonts, Apache-2.0 code). Commercial use permitted with attribution.",
+    "attribution_text": "mvbalaji — Tamil OCR Benchmark (https://huggingface.co/datasets/mvbalaji/tamil-ocr-benchmark), licensed under CC-BY-4.0 with SIL OFL 1.1 fonts.",
+    "license_notes": "Author-published directly under CC-BY-4.0 with SIL OFL 1.1 open fonts (`NotoSansTamil-Regular.ttf`) and Apache-2.0 code. Commercial use permitted with attribution.",
     "languages": [
       "ta"
     ],
@@ -81,21 +45,107 @@
     "data_origin": "printed",
     "domain": "tamil_documents",
     "version": "1.0",
-    "annotation_format": "image_text_pairs",
-    "default_split": "test",
+    "annotation_format": "jsonl_image_text_pairs",
+    "default_split": "gate",
+    "image_column": "image_path",
+    "text_column": "ground_truth",
+    "parser": "hf_jsonl_repo",
+    "repo_manifest_path": "data/manifests/gate.jsonl",
+    "repo_image_prefix": ""
+  },
+  {
+    "id": "sinhala_pali_ocr_lines",
+    "name": "Sinhala Printed OCR Text Lines (CC-BY-4.0)",
+    "source_platform": "huggingface",
+    "repo_id": "pathnirvana/sinhala-pali-ocr-lines",
+    "source_url": "https://huggingface.co/datasets/pathnirvana/sinhala-pali-ocr-lines",
+    "upstream_source_url": "https://huggingface.co/datasets/pathnirvana/sinhala-pali-ocr-lines",
+    "license": "CC-BY-4.0",
+    "upstream_license_verified": true,
+    "commercial_use_allowed": true,
+    "attribution_text": "pathnirvana — Sinhala-Pali OCR Lines (https://huggingface.co/datasets/pathnirvana/sinhala-pali-ocr-lines), licensed under CC-BY-4.0.",
+    "license_notes": "Author-published under CC-BY-4.0. Real scanned Sri Lankan Sinhala printed book text lines with verified ground truth.",
+    "languages": [
+      "si"
+    ],
+    "script_type": "printed",
+    "data_origin": "printed",
+    "domain": "sinhala_printed_lines",
+    "version": "1.0",
+    "annotation_format": "parquet_line_image_text",
+    "default_split": "train",
     "image_column": "image",
     "text_column": "text",
-    "parser": "generic_text"
+    "parser": "generic_text",
+    "repo_manifest_path": "",
+    "repo_image_prefix": ""
+  },
+  {
+    "id": "sinhala_lk_acts",
+    "name": "Sri Lanka Sinhala Acts Scanned OCR (CC-BY-4.0)",
+    "source_platform": "huggingface",
+    "repo_id": "avishadilhara/sinhala-ocr-lk-acts-1010",
+    "source_url": "https://huggingface.co/datasets/avishadilhara/sinhala-ocr-lk-acts-1010",
+    "upstream_source_url": "https://huggingface.co/datasets/avishadilhara/sinhala-ocr-lk-acts-1010",
+    "license": "CC-BY-4.0",
+    "upstream_license_verified": true,
+    "commercial_use_allowed": true,
+    "attribution_text": "avishadilhara — Sri Lanka Sinhala OCR Acts 1010 (https://huggingface.co/datasets/avishadilhara/sinhala-ocr-lk-acts-1010), licensed under CC-BY-4.0.",
+    "license_notes": "Author-published under CC-BY-4.0. Authentic scanned Sri Lankan Sinhala government/legal pages with Unicode Sinhala transcriptions.",
+    "languages": [
+      "si"
+    ],
+    "script_type": "printed",
+    "data_origin": "printed",
+    "domain": "sri_lankan_official_documents",
+    "version": "1.0",
+    "annotation_format": "parquet_page_image_text",
+    "default_split": "train",
+    "image_column": "image",
+    "text_column": "text",
+    "parser": "generic_text",
+    "repo_manifest_path": "",
+    "repo_image_prefix": ""
+  },
+  {
+    "id": "sinhala_ocr_synthetic",
+    "name": "Sinhala OCR Synthetic Dataset (MIT)",
+    "source_platform": "huggingface",
+    "repo_id": "Suchinthana/Sinhala_OCR_Dataset_Synthetic",
+    "source_url": "https://huggingface.co/datasets/Suchinthana/Sinhala_OCR_Dataset_Synthetic",
+    "upstream_source_url": "https://huggingface.co/datasets/Suchinthana/Sinhala_OCR_Dataset_Synthetic",
+    "license": "MIT",
+    "upstream_license_verified": true,
+    "commercial_use_allowed": true,
+    "attribution_text": "Suchinthana — Sinhala OCR Synthetic Dataset (https://huggingface.co/datasets/Suchinthana/Sinhala_OCR_Dataset_Synthetic), licensed under the MIT License.",
+    "license_notes": "Author-published directly under the MIT License. Explicitly tagged `synthetic_printed` so it is never conflated with genuine handwriting.",
+    "languages": [
+      "si"
+    ],
+    "script_type": "printed",
+    "data_origin": "synthetic_printed",
+    "domain": "general_text_lines",
+    "version": "1.0",
+    "annotation_format": "csv_image_text_pairs",
+    "default_split": "train",
+    "image_column": "Filename",
+    "text_column": "Text",
+    "parser": "hf_csv_repo",
+    "repo_manifest_path": "Synthetic-OCR-Dataset_Sinhala - out.csv",
+    "repo_image_prefix": "out/"
   },
   {
     "id": "english_handwriting_apache",
-    "name": "English Handwriting Recognition Dataset (Apache-2.0)",
+    "name": "English Handwriting Recognition Dataset (Upstream CC0 / Apache-2.0)",
     "source_platform": "huggingface",
     "repo_id": "gymprathap/Handwriting-Recognition-Dataset",
     "source_url": "https://huggingface.co/datasets/gymprathap/Handwriting-Recognition-Dataset",
-    "license": "Apache-2.0",
+    "upstream_source_url": "https://www.kaggle.com/datasets/landlord/handwriting-recognition",
+    "license": "CC0-1.0 / Apache-2.0",
+    "upstream_license_verified": true,
     "commercial_use_allowed": true,
-    "license_notes": "Verified live on Hugging Face Hub (`apache-2.0`, ungated). Genuine English handwritten words/names suitable for handwriting pretraining.",
+    "attribution_text": "Upstream Kaggle Handwriting Recognition Dataset (landlord, CC0-1.0 Public Domain) mirrored by gymprathap under Apache-2.0.",
+    "license_notes": "Verified upstream Kaggle dataset (`landlord/handwriting-recognition`) is CC0-1.0 Public Domain; HF mirror is Apache-2.0. Genuine Latin/English handwritten words (distributed as ZIP archive in Colab/Kaggle).",
     "languages": [
       "en"
     ],
@@ -103,11 +153,13 @@
     "data_origin": "genuine_handwriting",
     "domain": "handwritten_words",
     "version": "1.0",
-    "annotation_format": "image_text_pairs",
+    "annotation_format": "zip_image_csv_pairs",
     "default_split": "train",
     "image_column": "image",
     "text_column": "text",
-    "parser": "generic_text"
+    "parser": "generic_text",
+    "repo_manifest_path": "",
+    "repo_image_prefix": ""
   },
   {
     "id": "ocr_mlt_50m",
@@ -115,9 +167,12 @@
     "source_platform": "huggingface",
     "repo_id": "interfaze-ai/ocr-mlt-50m",
     "source_url": "https://huggingface.co/datasets/interfaze-ai/ocr-mlt-50m",
+    "upstream_source_url": "https://huggingface.co/datasets/interfaze-ai/ocr-mlt-50m",
     "license": "Apache-2.0",
+    "upstream_license_verified": true,
     "commercial_use_allowed": true,
-    "license_notes": "Verified live on Hugging Face Hub (`apache-2.0`, ungated). Large-scale multilingual OCR corpus including Tamil/Indic subsets; stream slices in Colab/Kaggle.",
+    "attribution_text": "interfaze-ai — OCR-MLT-50M Multilingual Document Corpus (https://huggingface.co/datasets/interfaze-ai/ocr-mlt-50m), licensed under Apache-2.0.",
+    "license_notes": "Author-published under Apache-2.0. Large-scale multilingual OCR corpus including Tamil/Indic subsets; stream slices in Colab/Kaggle.",
     "languages": [
       "en",
       "ta",
@@ -131,7 +186,36 @@
     "default_split": "train",
     "image_column": "image",
     "text_column": "text",
-    "parser": "generic_text"
+    "parser": "generic_text",
+    "repo_manifest_path": "",
+    "repo_image_prefix": ""
+  },
+  {
+    "id": "icdar2019_sroie",
+    "name": "ICDAR 2019 SROIE Scanned Receipts (Upstream Audit Blocked)",
+    "source_platform": "huggingface",
+    "repo_id": "jsdnrs/ICDAR2019-SROIE",
+    "source_url": "https://huggingface.co/datasets/jsdnrs/ICDAR2019-SROIE",
+    "upstream_source_url": "https://rrc.cvc.uab.es/?ch=13",
+    "license": "Upstream Unclear / ICDAR RRC Competition Terms (HF mirrors tag CC-BY-4.0)",
+    "upstream_license_verified": false,
+    "commercial_use_allowed": false,
+    "attribution_text": "Huang et al., ICDAR 2019 Competition on Scanned Receipt OCR and Information Extraction (SROIE).",
+    "license_notes": "EXCLUDED FROM COMMERCIAL TRAINING: Although community HF mirrors tag CC-BY-4.0, the original official ICDAR RRC competition portal lacked an explicit commercial license. Excluded until formally cleared.",
+    "languages": [
+      "en"
+    ],
+    "script_type": "printed",
+    "data_origin": "printed",
+    "domain": "financial_receipts",
+    "version": "2019.1",
+    "annotation_format": "sroie_entities_and_ocr_lines",
+    "default_split": "train",
+    "image_column": "image",
+    "text_column": "text",
+    "parser": "sroie",
+    "repo_manifest_path": "",
+    "repo_image_prefix": ""
   },
   {
     "id": "iam_handwriting_line",
@@ -139,9 +223,12 @@
     "source_platform": "huggingface",
     "repo_id": "Teklia/IAM-line",
     "source_url": "https://huggingface.co/datasets/Teklia/IAM-line",
+    "upstream_source_url": "https://fki.tic.heia-fr.ch/databases/iam-handwriting-database",
     "license": "Research-Only (Upstream IAM Terms)",
+    "upstream_license_verified": true,
     "commercial_use_allowed": false,
-    "license_notes": "BLOCKED FOR COMMERCIAL USE: Although the HF mirror wrapper tags MIT, upstream University of Bern IAM database restricts usage to non-commercial research.",
+    "attribution_text": "Marti & Bunke, University of Bern — IAM Handwriting Database (Non-Commercial Research Only).",
+    "license_notes": "BLOCKED FOR COMMERCIAL USE: Although the HF mirror wrapper tags MIT, upstream University of Bern IAM database strictly restricts usage to non-commercial research.",
     "languages": [
       "en"
     ],
@@ -153,7 +240,9 @@
     "default_split": "train",
     "image_column": "image",
     "text_column": "text",
-    "parser": "generic_text"
+    "parser": "generic_text",
+    "repo_manifest_path": "",
+    "repo_image_prefix": ""
   },
   {
     "id": "funsd_forms",
@@ -161,8 +250,11 @@
     "source_platform": "huggingface",
     "repo_id": "nielsr/funsd",
     "source_url": "https://huggingface.co/datasets/nielsr/funsd",
+    "upstream_source_url": "https://guillaumejaume.github.io/FUNSD/",
     "license": "Research-Only (EPFL-LTS5 Non-Commercial)",
+    "upstream_license_verified": true,
     "commercial_use_allowed": false,
+    "attribution_text": "Jaume et al., EPFL-LTS5 — FUNSD (Non-Commercial Research Only).",
     "license_notes": "BLOCKED FOR COMMERCIAL USE: EPFL-LTS5 restricts FUNSD strictly to non-commercial research and educational use.",
     "languages": [
       "en"
@@ -175,7 +267,9 @@
     "default_split": "train",
     "image_column": "image",
     "text_column": "text",
-    "parser": "generic_text"
+    "parser": "generic_text",
+    "repo_manifest_path": "",
+    "repo_image_prefix": ""
   },
   {
     "id": "iiit_indic_hw_tamil",
@@ -183,8 +277,11 @@
     "source_platform": "academic",
     "repo_id": "iiit-hyderabad/iiit-indic-hw-words-ta",
     "source_url": "https://cvit.iiit.ac.in/research/projects/cvit-projects/indic-hw-data",
+    "upstream_source_url": "https://cvit.iiit.ac.in/research/projects/cvit-projects/indic-hw-data",
     "license": "Academic / Non-Commercial Research",
+    "upstream_license_verified": true,
     "commercial_use_allowed": false,
+    "attribution_text": "CVIT, IIIT Hyderabad — IIIT-Indic-HW-Words (Academic Research Only).",
     "license_notes": "BLOCKED FOR COMMERCIAL USE: Academic benchmark requiring explicit institutional commercial license before commercial deployment.",
     "languages": [
       "ta"
@@ -197,7 +294,9 @@
     "default_split": "train",
     "image_column": "image",
     "text_column": "text",
-    "parser": "generic_text"
+    "parser": "generic_text",
+    "repo_manifest_path": "",
+    "repo_image_prefix": ""
   },
   {
     "id": "uthcd_tamil",
@@ -205,8 +304,11 @@
     "source_platform": "academic",
     "repo_id": "ieee-access/uthcd-tamil",
     "source_url": "https://ieeexplore.ieee.org/",
+    "upstream_source_url": "https://ieeexplore.ieee.org/",
     "license": "Academic / Author Permission Required",
+    "upstream_license_verified": true,
     "commercial_use_allowed": false,
+    "attribution_text": "uTHCD Authors (IEEE Access) — Author Permission Required for Commercial Use.",
     "license_notes": "BLOCKED FOR COMMERCIAL USE: 91k isolated Tamil characters; author permission required for commercial products.",
     "languages": [
       "ta"
@@ -219,6 +321,8 @@
     "default_split": "train",
     "image_column": "image",
     "text_column": "text",
-    "parser": "generic_text"
+    "parser": "generic_text",
+    "repo_manifest_path": "",
+    "repo_image_prefix": ""
   }
 ]
