@@ -328,6 +328,136 @@ export const TrainingPanel: React.FC<Props> = ({ api }) => {
         </div>
       </div>
 
+      {/* Dedicated Tamil OCR v0.4.2 Preparation & Smoke-Test Card */}
+      {dashboard?.tamil_preparation && (
+        <div className="studio-card space-y-4 border-kaionex-green/35 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-bold">Tamil OCR v0.4.2 — Preparation, Baseline & 150-Sample Smoke Test</h2>
+                <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-500">
+                  {dashboard.tamil_preparation.full_training_started
+                    ? 'Full Training Active'
+                    : 'Full Training Gated — Awaiting Approval'}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Notebook: <code className="font-mono">{dashboard.tamil_preparation.notebook_path}</code> • Printed &amp; Handwritten Tamil strictly separated
+              </p>
+            </div>
+            {dashboard.training_runs.some((r) => r.run_name === '02_tamil_ocr_smoke') && (
+              <button
+                type="button"
+                onClick={() => setSelectedRunName('02_tamil_ocr_smoke')}
+                className="studio-btn-secondary text-xs"
+              >
+                View Tamil Smoke Curves
+              </button>
+            )}
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-3">
+            {/* Dataset Audit */}
+            {dashboard.tamil_preparation.dataset_audit && (
+              <div className="rounded-xl border border-slate-200 p-3.5 text-xs space-y-1.5 dark:border-slate-800 dark:bg-kaionex-charcoal/60">
+                <div className="font-bold text-kaionex-green">1. Audited Tamil Dataset (Zero Leakage)</div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Printed Tamil Total:</span>
+                  <strong className="font-mono">
+                    {dashboard.tamil_preparation.dataset_audit.printed_tamil_total.toLocaleString()}
+                  </strong>
+                </div>
+                <div className="flex justify-between text-[11px] text-slate-500">
+                  <span>Synthetic / Public CC-BY-4.0:</span>
+                  <span className="font-mono">
+                    {dashboard.tamil_preparation.dataset_audit.synthetic_printed_tamil.toLocaleString()} /{' '}
+                    {dashboard.tamil_preparation.dataset_audit.public_printed_tamil}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Genuine Handwritten Tamil:</span>
+                  <strong className="font-mono text-amber-500">
+                    {dashboard.tamil_preparation.dataset_audit.handwritten_tamil_total} (Separated)
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">NFC &amp; Vocab Coverage:</span>
+                  <strong className="font-mono text-kaionex-green">
+                    {(dashboard.tamil_preparation.dataset_audit.vocab_coverage_ratio * 100).toFixed(2)}% •{' '}
+                    {dashboard.tamil_preparation.dataset_audit.zero_leakage_verified ? '0 Leakage' : 'Check'}
+                  </strong>
+                </div>
+              </div>
+            )}
+
+            {/* Pretrained RapidOCR Tamil Val Baseline */}
+            {dashboard.tamil_preparation.rapidocr_val_baseline && (
+              <div className="rounded-xl border border-slate-200 p-3.5 text-xs space-y-1.5 dark:border-slate-800 dark:bg-kaionex-charcoal/60">
+                <div className="font-bold text-sky-400">2. RapidOCR Pretrained Tamil Val Baseline</div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Printed Val Samples:</span>
+                  <strong className="font-mono">
+                    {dashboard.tamil_preparation.rapidocr_val_baseline.printed_tamil_overall?.sample_count ?? '—'}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Printed CER / WER:</span>
+                  <strong className="font-mono text-rose-400">
+                    {fmtPct(dashboard.tamil_preparation.rapidocr_val_baseline.printed_tamil_overall?.mean_cer)} /{' '}
+                    {fmtPct(dashboard.tamil_preparation.rapidocr_val_baseline.printed_tamil_overall?.mean_wer)}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Printed Exact Match:</span>
+                  <strong className="font-mono">
+                    {fmtPct(dashboard.tamil_preparation.rapidocr_val_baseline.printed_tamil_overall?.exact_string_accuracy)}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Handwritten Tamil:</span>
+                  <span className="font-mono text-slate-400">N/A (0 samples)</span>
+                </div>
+              </div>
+            )}
+
+            {/* 150-Sample 2-Epoch GPU Smoke Test */}
+            {dashboard.tamil_preparation.smoke_test && (
+              <div className="rounded-xl border border-slate-200 p-3.5 text-xs space-y-1.5 dark:border-slate-800 dark:bg-kaionex-charcoal/60">
+                <div className="font-bold text-kaionex-green">3. 150-Sample 2-Epoch RTX 3050 Smoke Test</div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Best Val CER / Exact:</span>
+                  <strong className="font-mono">
+                    {fmtPct(dashboard.tamil_preparation.smoke_test.smoke_training?.best_val_cer)} /{' '}
+                    {fmtPct(dashboard.tamil_preparation.smoke_test.smoke_training?.best_val_exact_match)}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Duration / OOMs:</span>
+                  <strong className="font-mono">
+                    {dashboard.tamil_preparation.smoke_test.smoke_training?.duration_seconds ?? '—'}s /{' '}
+                    {dashboard.tamil_preparation.smoke_test.smoke_training?.oom_recoveries ?? 0} OOM
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Peak VRAM / RAM Avail:</span>
+                  <strong className="font-mono">
+                    {dashboard.tamil_preparation.smoke_test.memory_after?.vram_peak_mb ?? '—'} MB /{' '}
+                    {dashboard.tamil_preparation.smoke_test.memory_after?.ram_available_gb ?? '—'} GB
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Recovery &amp; ONNX Parity:</span>
+                  <strong className="font-mono text-kaionex-green">
+                    {dashboard.tamil_preparation.smoke_test.checkpoint_recovery_verified ? 'Recovery OK' : 'Check'} •{' '}
+                    {dashboard.tamil_preparation.smoke_test.onnx_export?.onnx_verified ? 'ONNX OK' : 'Pending'}
+                  </strong>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Live Training Progress & Loss Charts */}
       <div className="studio-card space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">

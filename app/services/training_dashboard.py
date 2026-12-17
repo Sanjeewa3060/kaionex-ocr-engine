@@ -139,6 +139,10 @@ def collect_training_dashboard(
             eval_dict = eval_data if isinstance(eval_data, dict) else None
             onnx_dict = onnx_data if isinstance(onnx_data, dict) else None
 
+            # Skip metadata-only preparation directories (e.g. audit/baseline artifacts before full training begins)
+            if not status_dict and not history_list and not summary_dict and not run_ckpts:
+                continue
+
             run_status = str(status_dict.get("status", "completed" if summary_dict else "initialized"))
             model_ver = str(
                 status_dict.get("model_version")
@@ -234,6 +238,42 @@ def collect_training_dashboard(
                         }
                     )
 
+    # 4. Dedicated Tamil OCR Preparation & Smoke-Test Telemetry (v0.4.2)
+    tamil_meta_dir = checkpoints_root / "02_tamil_ocr"
+    tamil_smoke_dir = checkpoints_root / "02_tamil_ocr_smoke"
+    tamil_audit = _safe_json(tamil_meta_dir / "tamil_dataset_audit_v042.json")
+    tamil_rapid_val = _safe_json(tamil_meta_dir / "rapidocr_tamil_val_baseline.json")
+    tamil_smoke_report = _safe_json(tamil_smoke_dir / "smoke_report_v042.json")
+
+    tamil_preparation: dict[str, Any] | None = None
+    if isinstance(tamil_audit, dict) or isinstance(tamil_rapid_val, dict) or isinstance(tamil_smoke_report, dict):
+        tamil_preparation = {
+            "status": "smoke_tested_awaiting_full_training_approval"
+            if isinstance(tamil_smoke_report, dict)
+            else "dataset_audited",
+            "full_training_started": False,
+            "auto_deploy_blocked": True,
+            "notebook_path": "notebooks/local/02_tamil_ocr_training.ipynb",
+            "dataset_audit": (
+                {
+                    "total_samples": tamil_audit.get("bundle_summary", {}).get("total_samples", 0),
+                    "split_counts": tamil_audit.get("bundle_summary", {}).get("split_counts", {}),
+                    "printed_tamil_total": tamil_audit.get("separation", {}).get("printed_tamil_total", 0),
+                    "synthetic_printed_tamil": tamil_audit.get("separation", {}).get("synthetic_printed_tamil", 0),
+                    "public_printed_tamil": tamil_audit.get("separation", {}).get("public_printed_tamil", 0),
+                    "handwritten_tamil_total": tamil_audit.get("separation", {}).get("handwritten_tamil_total", 0),
+                    "zero_leakage_verified": tamil_audit.get("leakage_audit", {}).get("zero_leakage_verified", False),
+                    "nfc_compliant_samples": tamil_audit.get("unicode_audit", {}).get("nfc_compliant_samples", 0),
+                    "vocab_coverage_ratio": tamil_audit.get("unicode_audit", {}).get("vocab_coverage_ratio", 0.0),
+                    "ctc_length_violations": tamil_audit.get("unicode_audit", {}).get("ctc_length_violations", 0),
+                }
+                if isinstance(tamil_audit, dict)
+                else None
+            ),
+            "rapidocr_val_baseline": tamil_rapid_val if isinstance(tamil_rapid_val, dict) else None,
+            "smoke_test": tamil_smoke_report if isinstance(tamil_smoke_report, dict) else None,
+        }
+
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "experimental_policy": {
@@ -253,4 +293,5 @@ def collect_training_dashboard(
         "available_checkpoints": available_checkpoints,
         "model_version_history": model_version_history,
         "local_notebooks": local_notebooks,
+        "tamil_preparation": tamil_preparation,
     }

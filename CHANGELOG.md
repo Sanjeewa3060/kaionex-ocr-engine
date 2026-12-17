@@ -2,6 +2,14 @@
 
 All notable changes to **KAIONEX OCR Engine** are documented in this file.
 
+## [0.4.2-dev] — 2026-12-17 (branch `feature/local-training-v0.4.0`)
+
+### Added
+- **Comprehensive Tamil OCR Dataset, License, Unicode & 30-Sample Visual Audit (`scripts/audit_tamil_dataset_v042.py`, `docs/TAMIL_DATASET_INSPECTION_V042.md`)**: Audited all `10,050` commercial Printed Tamil samples (`7,285` train / `1,260` val / `1,505` test = `10,000` Uniscribe synthetic printed + `50` CC-BY-4.0 `mvbalaji/tamil-ocr-benchmark` public printed, plus `1,500` bilingual Tamil documents tracked separately in Track 01) while strictly separating Genuine Handwritten Tamil (`0` commercially licensed samples; academic `IIIT-Indic-HW-Words` & `uTHCD` excluded). Verified `100.0%` Unicode NFC compliance, `100.0%` vocabulary coverage (`249,635/249,635` chars across `254`-token `MultilingualVocab` with `72` Tamil block tokens), `0` missing/corrupt images, `0` cross-split/within-split SHA-256 or writer-group leakage (`50` groups: `36/7/7`), and generated a 30-sample random visual inspection contact sheet (`tamil_30_samples_visual_grid.png`) and interactive HTML report (`tmp/tamil_v042_visual_inspection_30.html`).
+- **Local Anaconda Jupyter Notebook (`notebooks/local/02_tamil_ocr_training.ipynb`)**: Prepared for local RTX 3050 4 GB VRAM / 8 GB RAM / CUDA 11.8 / Python 3.11 (`kaionex-ocr` kernel) with low-memory safeguards (`batch_size=4`, `grad_accum=4`, `num_workers=0`, `lazy_load=True`, `max_width=1024`, CUDA AMP + FP32 `CTCLoss`, automatic `last_crnn.pt` checkpoint recovery), `val.jsonl`-only baseline evaluation, 150-sample 2-epoch smoke test, and `RUN_FULL_EXPERIMENT = False` safety gate awaiting user approval.
+- **Pretrained RapidOCR Tamil Baseline & 150-Sample 2-Epoch RTX 3050 GPU Smoke Test (`scripts/run_tamil_v042_prep_and_smoke.py`)**: Measured RapidOCR on 100 Printed Tamil validation samples (`55.46%` CER, `61.12%` WER, `0.00%` exact match, `2,382 ms`; synthetic `51.93%` CER vs public CC-BY-4.0 `87.22%` CER; Handwritten Tamil separated as `0` samples). Completed 150-sample 2-epoch RTX 3050 GPU smoke test in **`11.73s`** (`train_loss 8.40 -> 4.04`, `val_loss 4.60 -> 3.98`, peak VRAM **`256.8 MB`**, `0` OOMs, full checkpoint recovery keys verified, ONNX export verified `max_abs_diff = 4e-06`, `100%` PyTorch/ONNX agreement, `19.98 ms` ONNX CPU latency) without touching `01_financial_numerical` checkpoints.
+- **OCR Studio Tamil Dashboard Integration (`app/services/training_dashboard.py`, `studio/src/components/TrainingPanel.tsx`, `tests/test_v042_tamil_preparation.py`)**: Integrated live `tamil_preparation` telemetry (dataset audit, printed/handwritten separation, RapidOCR Tamil baseline, 150-sample smoke test metrics, and full-training approval gate) into KAIONEX OCR Studio Model Training Dashboard (`55/55 pytest` passing; Studio TypeScript + Vite build 0 errors).
+
 ## [0.4.1-dev] — 2026-12-17 (branch `feature/local-training-v0.4.0`)
 
 ### Added

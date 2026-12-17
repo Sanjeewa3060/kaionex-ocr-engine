@@ -449,6 +449,26 @@ export interface TrainingDashboardResponse {
     path: string;
     size_kb: number;
   }>;
+  tamil_preparation?: {
+    status: string;
+    full_training_started: boolean;
+    auto_deploy_blocked: boolean;
+    notebook_path: string;
+    dataset_audit?: {
+      total_samples: number;
+      split_counts: Record<string, number>;
+      printed_tamil_total: number;
+      synthetic_printed_tamil: number;
+      public_printed_tamil: number;
+      handwritten_tamil_total: number;
+      zero_leakage_verified: boolean;
+      nfc_compliant_samples: number;
+      vocab_coverage_ratio: number;
+      ctc_length_violations: number;
+    } | null;
+    rapidocr_val_baseline?: Record<string, any> | null;
+    smoke_test?: Record<string, any> | null;
+  } | null;
 }
 
 export type RealWorldSplit = 'diagnostic_60' | 'independent_eval_200';
