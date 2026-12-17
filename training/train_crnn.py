@@ -20,6 +20,7 @@ import gc
 import json
 from pathlib import Path
 import random
+import re
 import time
 from typing import Any, Callable
 
@@ -48,8 +49,19 @@ def set_deterministic_seed(seed: int) -> None:
         torch.cuda.manual_seed_all(seed)
 
 
+_NUM_TOKEN_RE = re.compile(r"\d+(?:,\d{3})*(?:\.\d+)?")
+
+
 def _exact_text_match(reference: str, hypothesis: str) -> bool:
     return normalize_unicode_text(reference).strip() == normalize_unicode_text(hypothesis).strip()
+
+
+def _exact_numerical_match(reference: str, hypothesis: str) -> bool | None:
+    ref_nums = [t.replace(",", "") for t in _NUM_TOKEN_RE.findall(normalize_unicode_text(reference))]
+    if not ref_nums:
+        return None
+    hyp_nums = [t.replace(",", "") for t in _NUM_TOKEN_RE.findall(normalize_unicode_text(hypothesis))]
+    return ref_nums == hyp_nums
 
 
 def sample_memory_telemetry(use_cuda: bool) -> dict[str, float]:
@@ -166,7 +178,11 @@ def train_crnn(
         lr=config.learning_rate,
         weight_decay=config.weight_decay,
     )
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, config.epochs))
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer,
+        T_max=max(1, config.epochs),
+        eta_min=config.min_learning_rate,
+    )
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp) if use_cuda else None
 
     config.output_dir.mkdir(parents=True, exist_ok=True)
@@ -178,9 +194,12 @@ def train_crnn(
     start_epoch = 1
     best_val_cer = float("inf")
     best_val_exact_match = 0.0
+    best_val_exact_numerical = 0.0
     epochs_without_improvement = 0
     stopped_early = False
     resumed_from: str | None = None
+    scheduler_resume_mode = "fresh"
+    scaler_restored = False
     oom_recoveries = 0
     amp_fallback_triggered = False
     history: list[dict[str, Any]] = []
@@ -193,11 +212,42 @@ def train_crnn(
         model.load_state_dict(ckpt["model_state_dict"])
         if "optimizer_state_dict" in ckpt:
             optimizer.load_state_dict(ckpt["optimizer_state_dict"])
-        if "scheduler_state_dict" in ckpt:
-            scheduler.load_state_dict(ckpt["scheduler_state_dict"])
-        start_epoch = int(ckpt.get("epoch", 0)) + 1
+        if scaler is not None and "scaler_state_dict" in ckpt and ckpt["scaler_state_dict"]:
+            scaler.load_state_dict(ckpt["scaler_state_dict"])
+            scaler_restored = True
+
+        prev_epoch = int(ckpt.get("epoch", 0))
+        start_epoch = prev_epoch + 1
+        remaining_epochs = max(1, config.epochs - prev_epoch)
+
+        sched_state = ckpt.get("scheduler_state_dict")
+        prev_lr = float(optimizer.param_groups[0].get("lr", 0.0))
+        prev_t_max = int(sched_state.get("T_max", 0)) if isinstance(sched_state, dict) else 0
+
+        if isinstance(sched_state, dict) and prev_t_max >= config.epochs and prev_lr > 1e-6:
+            scheduler.load_state_dict(sched_state)
+            scheduler_resume_mode = "restored_exact"
+        else:
+            # Extending a completed or shorter cosine schedule (e.g. 3 -> 10 epochs where prev_lr decayed to 0.0):
+            # preserve AdamW momentum/variance buffers while smoothly restarting cosine annealing over remaining epochs.
+            restart_lr = (
+                float(config.resume_learning_rate)
+                if config.resume_learning_rate is not None
+                else (prev_lr if prev_lr > 1e-5 else float(config.learning_rate) * 0.5)
+            )
+            for pg in optimizer.param_groups:
+                pg["lr"] = restart_lr
+                pg["initial_lr"] = restart_lr
+            scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+                optimizer,
+                T_max=remaining_epochs,
+                eta_min=config.min_learning_rate,
+            )
+            scheduler_resume_mode = f"extended_cosine_restart(lr={restart_lr}, T_max={remaining_epochs})"
+
         best_val_cer = float(ckpt.get("best_val_cer", ckpt.get("val_cer", float("inf"))))
         best_val_exact_match = float(ckpt.get("best_val_exact_match", 0.0))
+        best_val_exact_numerical = float(ckpt.get("best_val_exact_numerical", 0.0))
         epochs_without_improvement = int(ckpt.get("epochs_without_improvement", 0))
         history = list(ckpt.get("history", []))
         resumed_from = str(resume_candidate)
@@ -205,7 +255,7 @@ def train_crnn(
     run_started_at = datetime.now(timezone.utc).isoformat()
     t_run_start = time.monotonic()
 
-    def _save_last_checkpoint(epoch_num: int, v_cer: float, v_wer: float, v_exact: float) -> None:
+    def _save_last_checkpoint(epoch_num: int, v_cer: float, v_wer: float, v_exact: float, v_exact_num: float = 0.0) -> None:
         torch.save(
             {
                 "version": config.model_version,
@@ -215,6 +265,8 @@ def train_crnn(
                 "val_wer": v_wer,
                 "val_exact_match": v_exact,
                 "best_val_exact_match": best_val_exact_match,
+                "val_exact_numerical_accuracy": v_exact_num,
+                "best_val_exact_numerical": best_val_exact_numerical,
                 "epochs_without_improvement": epochs_without_improvement,
                 "history": history,
                 "vocab_tokens": vocab.tokens,
@@ -223,6 +275,7 @@ def train_crnn(
                 "model_state_dict": model.state_dict(),
                 "optimizer_state_dict": optimizer.state_dict(),
                 "scheduler_state_dict": scheduler.state_dict(),
+                "scaler_state_dict": scaler.state_dict() if scaler is not None else None,
             },
             last_ckpt_path,
         )
@@ -253,6 +306,9 @@ def train_crnn(
             "progress_percent": round((cur_epoch / max(1, config.epochs)) * 100.0, 1),
             "best_val_cer": round(best_val_cer, 5) if best_val_cer != float("inf") else None,
             "best_val_exact_match": round(best_val_exact_match, 4),
+            "best_val_exact_numerical": round(best_val_exact_numerical, 4),
+            "scheduler_resume_mode": scheduler_resume_mode,
+            "scaler_restored": scaler_restored,
             "memory": mem,
             "elapsed_seconds": elapsed,
             "started_at": run_started_at,
@@ -364,12 +420,14 @@ def train_crnn(
             scheduler.step()
             avg_train_loss = running_loss / max(1, batches)
 
-            # Validation pass (loss + CER + WER + exact match)
+            # Validation pass (loss + CER + WER + exact match + exact numerical + CTC blank telemetry)
             model.eval()
             val_loss_sum = 0.0
             val_batches = 0
             val_preds: list[str] = []
             val_refs: list[str] = []
+            blank_timesteps = 0
+            total_timesteps = 0
             with torch.no_grad():
                 for images, targets, input_lengths, target_lengths, texts in val_loader:
                     images = images.to(device, non_blocking=safe_pin_memory)
@@ -387,6 +445,8 @@ def train_crnn(
                         val_batches += 1
                     pred_ids = log_probs.argmax(dim=-1).permute(1, 0).cpu().tolist()
                     for seq in pred_ids:
+                        total_timesteps += len(seq)
+                        blank_timesteps += sum(1 for tok_id in seq if tok_id == vocab.blank_idx)
                         val_preds.append(vocab.decode_ctc_greedy(seq))
                     val_refs.extend(texts)
                     del images, targets, log_probs
@@ -399,6 +459,12 @@ def train_crnn(
                 if val_refs
                 else 0.0
             )
+            num_matches = [m for r, p in zip(val_refs, val_preds) if (m := _exact_numerical_match(r, p)) is not None]
+            val_exact_num = (sum(1 for m in num_matches if m) / len(num_matches)) if num_matches else 0.0
+            val_blank_ratio = (blank_timesteps / max(1, total_timesteps)) if total_timesteps else 1.0
+            val_empty_pred_ratio = (
+                sum(1 for p in val_preds if not p.strip()) / max(1, len(val_preds)) if val_preds else 1.0
+            )
             ep_sec = round(time.monotonic() - t_ep, 2)
             ep_mem = sample_memory_telemetry(use_cuda)
 
@@ -409,6 +475,9 @@ def train_crnn(
                 "val_cer": round(val_cer, 5),
                 "val_wer": round(val_wer, 5),
                 "val_exact_match": round(val_exact, 4),
+                "val_exact_numerical_accuracy": round(val_exact_num, 4),
+                "val_ctc_blank_ratio": round(val_blank_ratio, 4),
+                "val_empty_prediction_ratio": round(val_empty_pred_ratio, 4),
                 "lr": round(float(optimizer.param_groups[0]["lr"]), 7),
                 "epoch_seconds": ep_sec,
                 "peak_vram_mb": ep_mem["vram_peak_mb"],
@@ -424,6 +493,7 @@ def train_crnn(
             if val_cer < best_val_cer:
                 best_val_cer = val_cer
                 best_val_exact_match = val_exact
+                best_val_exact_numerical = max(best_val_exact_numerical, val_exact_num)
                 epochs_without_improvement = 0
                 torch.save(
                     {
@@ -434,6 +504,8 @@ def train_crnn(
                         "val_wer": val_wer,
                         "val_exact_match": val_exact,
                         "best_val_exact_match": best_val_exact_match,
+                        "val_exact_numerical_accuracy": val_exact_num,
+                        "best_val_exact_numerical": best_val_exact_numerical,
                         "vocab_tokens": vocab.tokens,
                         "hidden_size": config.hidden_size,
                         "img_height": config.img_height,
@@ -442,9 +514,10 @@ def train_crnn(
                     best_ckpt_path,
                 )
             else:
+                best_val_exact_numerical = max(best_val_exact_numerical, val_exact_num)
                 epochs_without_improvement += 1
 
-            _save_last_checkpoint(epoch, val_cer, val_wer, val_exact)
+            _save_last_checkpoint(epoch, val_cer, val_wer, val_exact, val_exact_num)
             _write_live_status("running", epoch)
             if epoch_callback is not None:
                 epoch_callback(ep_metrics)
@@ -487,9 +560,12 @@ def train_crnn(
         "missing_characters": coverage.missing_characters,
         "best_val_cer": round(best_val_cer, 5) if best_val_cer != float("inf") else 1.0,
         "best_val_exact_match": round(best_val_exact_match, 4),
+        "best_val_exact_numerical": round(best_val_exact_numerical, 4),
         "best_checkpoint": str(best_ckpt_path),
         "last_checkpoint": str(last_ckpt_path),
         "resumed_from": resumed_from,
+        "scheduler_resume_mode": scheduler_resume_mode,
+        "scaler_restored": scaler_restored,
         "stopped_early": stopped_early,
         "epochs_completed": len(history),
         "duration_seconds": total_duration,

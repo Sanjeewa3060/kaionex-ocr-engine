@@ -118,8 +118,15 @@ const CerChartSvg: React.FC<{ history: TrainingHistoryPoint[]; title: string }> 
 
   const cerPts = history.map((h, i) => `${toX(i).toFixed(1)},${toY(h.val_cer * 100).toFixed(1)}`).join(' ');
   const exactPts = history
-    .map((h, i) => `${toX(i).toFixed(1)},${toY((h.val_exact_match ?? 0) * 100).toFixed(1)}`)
+    .map(
+      (h, i) =>
+        `${toX(i).toFixed(1)},${toY(((h.val_exact_numerical_accuracy ?? h.val_exact_match) ?? 0) * 100).toFixed(1)}`,
+    )
     .join(' ');
+  const hasBlank = history.some((h) => typeof h.val_ctc_blank_ratio === 'number');
+  const blankPts = hasBlank
+    ? history.map((h, i) => `${toX(i).toFixed(1)},${toY((h.val_ctc_blank_ratio ?? 0) * 100).toFixed(1)}`).join(' ')
+    : '';
 
   return (
     <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800 dark:bg-kaionex-charcoal/50">
@@ -127,11 +134,16 @@ const CerChartSvg: React.FC<{ history: TrainingHistoryPoint[]; title: string }> 
         <span className="font-semibold">{title}</span>
         <div className="flex items-center gap-3 text-[11px]">
           <span className="flex items-center gap-1 text-amber-400">
-            <span className="inline-block h-2 w-2 rounded-full bg-amber-400" /> Val CER (%)
+            <span className="inline-block h-2 w-2 rounded-full bg-amber-400" /> Val CER
           </span>
           <span className="flex items-center gap-1 text-kaionex-green">
-            <span className="inline-block h-2 w-2 rounded-full bg-kaionex-green" /> Exact Match (%)
+            <span className="inline-block h-2 w-2 rounded-full bg-kaionex-green" /> Exact Num
           </span>
+          {hasBlank && (
+            <span className="flex items-center gap-1 text-indigo-400">
+              <span className="inline-block h-2 w-2 rounded-full bg-indigo-400" /> CTC Blank
+            </span>
+          )}
         </div>
       </div>
       <svg viewBox={`0 0 ${width} ${height}`} className="h-40 w-full">
@@ -148,10 +160,16 @@ const CerChartSvg: React.FC<{ history: TrainingHistoryPoint[]; title: string }> 
         })}
         <polyline fill="none" stroke="#F59E0B" strokeWidth="2.5" points={cerPts} />
         <polyline fill="none" stroke="#00925F" strokeWidth="2" points={exactPts} />
+        {hasBlank && <polyline fill="none" stroke="#818CF8" strokeWidth="1.5" strokeDasharray="3 3" points={blankPts} />}
         {history.map((h, i) => (
           <g key={h.epoch}>
             <circle cx={toX(i)} cy={toY(h.val_cer * 100)} r="3.5" fill="#F59E0B" />
-            <circle cx={toX(i)} cy={toY((h.val_exact_match ?? 0) * 100)} r="3" fill="#00925F" />
+            <circle
+              cx={toX(i)}
+              cy={toY(((h.val_exact_numerical_accuracy ?? h.val_exact_match) ?? 0) * 100)}
+              r="3"
+              fill="#00925F"
+            />
             <text x={toX(i)} y={height - 8} textAnchor="middle" fontSize="10" fill="currentColor" opacity={0.6}>
               E{h.epoch}
             </text>

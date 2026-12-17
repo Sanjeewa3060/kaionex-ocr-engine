@@ -22,6 +22,8 @@ class CRNNTrainingConfig:
     gradient_accumulation_steps: int = 4
     epochs: int = 30
     learning_rate: float = 1e-3
+    min_learning_rate: float = 1e-5
+    resume_learning_rate: float | None = None
     weight_decay: float = 1e-4
     grad_clip_norm: float = 5.0
     early_stopping_patience: int = 8

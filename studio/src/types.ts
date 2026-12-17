@@ -351,9 +351,14 @@ export interface TrainingHistoryPoint {
   val_cer: number;
   val_wer?: number;
   val_exact_match?: number;
+  val_exact_numerical_accuracy?: number;
+  val_ctc_blank_ratio?: number;
+  val_empty_prediction_ratio?: number;
   lr?: number;
   epoch_seconds?: number;
   peak_vram_mb?: number;
+  ram_available_gb?: number;
+  ram_used_percent?: number;
 }
 
 export interface TrainingCheckpointItem {

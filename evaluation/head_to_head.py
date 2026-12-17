@@ -69,11 +69,11 @@ def _score_predictions(refs: list[str], preds: list[str], latencies_ms: list[flo
 
 
 def _preprocess_for_crnn_onnx(img_bgr: np.ndarray, img_height: int = 48, max_width: int = 512) -> np.ndarray:
+    """Match `CRNNHandwritingRecognizer.preprocess_line` identically for 100% PyTorch/ONNX parity."""
     gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY) if img_bgr.ndim == 3 else img_bgr
     h, w = gray.shape[:2]
     scale = img_height / float(max(1, h))
     new_w = max(16, min(max_width, int(round(w * scale))))
-    new_w = ((new_w + 3) // 4) * 4
     resized = cv2.resize(gray, (new_w, img_height), interpolation=cv2.INTER_AREA)
     norm = (resized.astype(np.float32) / 255.0 - 0.5) / 0.5
     return norm[np.newaxis, np.newaxis, :, :]  # (1, 1, H, W)
@@ -88,8 +88,15 @@ def evaluate_rapidocr_vs_custom_crnn(
     max_samples: int | None = None,
     device: str = "auto",
     output_json: Path | None = None,
+    progress_every: int = 0,
+    rapidocr_cache_jsonl: Path | None = None,
 ) -> dict[str, Any]:
-    """Evaluate pretrained RapidOCR and custom trained CRNN (+ optional ONNX) on identical held-out samples."""
+    """Evaluate pretrained RapidOCR and custom trained CRNN (+ optional ONNX) on identical held-out samples.
+
+    When `rapidocr_cache_jsonl` is provided, RapidOCR baseline predictions + latencies are cached per
+    `sample_id` incrementally so evaluations resume cleanly after interruptions and subsequent
+    checkpoints can compare against the identical RapidOCR baseline without redundant CPU runs.
+    """
     root = dataset_root if dataset_root is not None else test_manifest.parent.parent
     rows: list[dict[str, Any]] = []
     with test_manifest.open("r", encoding="utf-8") as fh:
@@ -102,9 +109,25 @@ def evaluate_rapidocr_vs_custom_crnn(
     if not rows:
         raise ValueError(f"No test samples found in {test_manifest}")
 
-    # Load pretrained RapidOCR baseline
-    rapid = RapidOCROnnxEngine()
-    rapid.load()
+    # Load any cached RapidOCR predictions keyed by sample_id
+    rapid_cache: dict[str, tuple[str, float]] = {}
+    if rapidocr_cache_jsonl is not None and rapidocr_cache_jsonl.is_file():
+        with rapidocr_cache_jsonl.open("r", encoding="utf-8") as cfh:
+            for raw in cfh:
+                if not raw.strip():
+                    continue
+                try:
+                    cobj = json.loads(raw)
+                    rapid_cache[str(cobj["sample_id"])] = (str(cobj["prediction"]), float(cobj["latency_ms"]))
+                except (KeyError, ValueError, json.JSONDecodeError):
+                    continue
+
+    # Load pretrained RapidOCR baseline only if we have uncached samples
+    need_rapid = any(str(r.get("sample_id", f"test_{i:05d}")) not in rapid_cache for i, r in enumerate(rows))
+    rapid: RapidOCROnnxEngine | None = None
+    if need_rapid:
+        rapid = RapidOCROnnxEngine()
+        rapid.load()
 
     # Load custom PyTorch CRNN checkpoint
     dev_str = ("cuda" if torch.cuda.is_available() else "cpu") if device == "auto" else device
@@ -126,52 +149,80 @@ def evaluate_rapidocr_vs_custom_crnn(
     onnx_lat: list[float] = []
     sample_examples: list[dict[str, Any]] = []
 
-    for idx, row in enumerate(rows):
-        raw_p = Path(str(row["image_path"]))
-        img_p = raw_p if raw_p.is_file() else (root / raw_p)
-        img_bgr = cv2.imread(str(img_p))
-        if img_bgr is None:
-            continue
-        gt = normalize_unicode_text(str(row["text"]))
-        refs.append(gt)
+    cache_fh = None
+    if rapidocr_cache_jsonl is not None:
+        rapidocr_cache_jsonl.parent.mkdir(parents=True, exist_ok=True)
+        cache_fh = rapidocr_cache_jsonl.open("a", encoding="utf-8")
 
-        # 1. Pretrained RapidOCR
-        t0 = time.perf_counter()
-        r_out = rapid.recognize(img_bgr)
-        rapid_lat.append((time.perf_counter() - t0) * 1000.0)
-        r_txt = normalize_unicode_text(r_out.full_text.replace("\n", " ").strip())
-        rapid_preds.append(r_txt)
+    t_eval_start = time.monotonic()
+    try:
+        for idx, row in enumerate(rows):
+            sid = str(row.get("sample_id", f"test_{idx:05d}"))
+            raw_p = Path(str(row["image_path"]))
+            img_p = raw_p if raw_p.is_file() else (root / raw_p)
+            img_bgr = cv2.imread(str(img_p))
+            if img_bgr is None:
+                continue
+            gt = normalize_unicode_text(str(row["text"]))
+            refs.append(gt)
 
-        # 2. Custom PyTorch CRNN
-        t1 = time.perf_counter()
-        c_pred = crnn.predict_line(img_bgr)
-        crnn_lat.append((time.perf_counter() - t1) * 1000.0)
-        c_txt_norm = normalize_unicode_text(c_pred.text)
-        c_conf = c_pred.confidence
-        crnn_preds.append(c_txt_norm)
+            # 1. Pretrained RapidOCR (reusing cache if already recorded for this exact sample_id)
+            if sid in rapid_cache:
+                r_txt, r_ms = rapid_cache[sid]
+            else:
+                assert rapid is not None
+                t0 = time.perf_counter()
+                r_out = rapid.recognize(img_bgr)
+                r_ms = (time.perf_counter() - t0) * 1000.0
+                r_txt = normalize_unicode_text(r_out.full_text.replace("\n", " ").strip())
+                rapid_cache[sid] = (r_txt, r_ms)
+                if cache_fh is not None:
+                    cache_fh.write(
+                        json.dumps({"sample_id": sid, "prediction": r_txt, "latency_ms": round(r_ms, 2)}, ensure_ascii=False)
+                        + "\n"
+                    )
+                    if len(refs) % 25 == 0:
+                        cache_fh.flush()
+            rapid_lat.append(r_ms)
+            rapid_preds.append(r_txt)
 
-        # 3. Exported ONNX Runtime CRNN
-        o_txt_norm = ""
-        if ort_session is not None:
-            t2 = time.perf_counter()
-            inp = _preprocess_for_crnn_onnx(img_bgr, img_height=crnn.img_height)
-            out_arr = ort_session.run(None, {"image": inp})[0]  # (T, 1, C)
-            pred_ids = out_arr.argmax(axis=-1)[:, 0].tolist()
-            o_txt_norm = normalize_unicode_text(crnn.vocab.decode_ctc_greedy(pred_ids))
-            onnx_lat.append((time.perf_counter() - t2) * 1000.0)
-            onnx_preds.append(o_txt_norm)
+            # 2. Custom PyTorch CRNN
+            t1 = time.perf_counter()
+            c_pred = crnn.predict_line(img_bgr)
+            crnn_lat.append((time.perf_counter() - t1) * 1000.0)
+            c_txt_norm = normalize_unicode_text(c_pred.text)
+            c_conf = c_pred.confidence
+            crnn_preds.append(c_txt_norm)
 
-        if len(sample_examples) < 15:
-            sample_examples.append(
-                {
-                    "sample_id": row.get("sample_id", f"test_{idx:05d}"),
-                    "ground_truth": gt,
-                    "rapidocr_prediction": r_txt,
-                    "custom_crnn_prediction": c_txt_norm,
-                    "custom_crnn_confidence": round(float(c_conf), 4),
-                    "onnx_prediction": o_txt_norm if ort_session is not None else None,
-                }
-            )
+            # 3. Exported ONNX Runtime CRNN
+            o_txt_norm = ""
+            if ort_session is not None:
+                t2 = time.perf_counter()
+                inp = _preprocess_for_crnn_onnx(img_bgr, img_height=crnn.img_height)
+                out_arr = ort_session.run(None, {"image": inp})[0]  # (T, 1, C)
+                pred_ids = out_arr.argmax(axis=-1)[:, 0].tolist()
+                o_txt_norm = normalize_unicode_text(crnn.vocab.decode_ctc_greedy(pred_ids))
+                onnx_lat.append((time.perf_counter() - t2) * 1000.0)
+                onnx_preds.append(o_txt_norm)
+
+            if len(sample_examples) < 15:
+                sample_examples.append(
+                    {
+                        "sample_id": sid,
+                        "ground_truth": gt,
+                        "rapidocr_prediction": r_txt,
+                        "custom_crnn_prediction": c_txt_norm,
+                        "custom_crnn_confidence": round(float(c_conf), 4),
+                        "onnx_prediction": o_txt_norm if ort_session is not None else None,
+                    }
+                )
+            if progress_every > 0 and (len(refs) % progress_every == 0 or len(refs) == len(rows)):
+                el = time.monotonic() - t_eval_start
+                print(f"[eval] {len(refs)}/{len(rows)} samples evaluated ({el:.1f}s elapsed)...", flush=True)
+    finally:
+        if cache_fh is not None:
+            cache_fh.flush()
+            cache_fh.close()
 
     rapid_metrics = _score_predictions(refs, rapid_preds, rapid_lat)
     crnn_metrics = _score_predictions(refs, crnn_preds, crnn_lat)

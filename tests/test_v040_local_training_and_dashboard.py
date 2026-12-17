@@ -148,3 +148,30 @@ def test_v040_crnn_live_history_head_to_head_and_training_dashboard_endpoint(tmp
         body = r.json()
         assert body["experimental_policy"]["auto_deploy_blocked"] is True
         assert len(body["local_notebooks"]) == 7
+
+    # Verify extended-epoch cosine resume from completed checkpoint (1 -> 2 epochs) preserves non-zero LR
+    resumed = train_crnn(
+        CRNNTrainingConfig(
+            train_manifest=splits_dir / "train.jsonl",
+            val_manifest=splits_dir / "val.jsonl",
+            output_dir=ckpt_dir,
+            model_version="crnn-ctc-financial-numerical-v0.4.0-exp-e2",
+            epochs=2,
+            batch_size=4,
+            gradient_accumulation_steps=2,
+            hidden_size=64,
+            learning_rate=1e-3,
+            resume_learning_rate=5e-4,
+            min_learning_rate=1e-5,
+            device="cpu",
+            use_amp=False,
+            resume_from_checkpoint=ckpt_dir / "last_crnn.pt",
+            auto_resume=True,
+        )
+    )
+    assert resumed["epochs_completed"] == 2
+    assert resumed["resumed_from"] is not None
+    assert "extended_cosine_restart" in resumed["scheduler_resume_mode"]
+    assert "val_ctc_blank_ratio" in resumed["history"][-1]
+    assert "val_exact_numerical_accuracy" in resumed["history"][-1]
+
