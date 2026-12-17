@@ -64,6 +64,14 @@ def _exact_numerical_match(reference: str, hypothesis: str) -> bool | None:
     return ref_nums == hyp_nums
 
 
+def _digit_only_cer(reference: str, hypothesis: str) -> float | None:
+    ref_digits = "".join(ch for ch in normalize_unicode_text(reference) if ch.isdigit())
+    if not ref_digits:
+        return None
+    hyp_digits = "".join(ch for ch in normalize_unicode_text(hypothesis) if ch.isdigit())
+    return character_error_rate(ref_digits, hyp_digits)
+
+
 def sample_memory_telemetry(use_cuda: bool) -> dict[str, float]:
     """Capture live system RAM and GPU VRAM telemetry without blocking."""
     snap: dict[str, float] = {
@@ -461,10 +469,16 @@ def train_crnn(
             )
             num_matches = [m for r, p in zip(val_refs, val_preds) if (m := _exact_numerical_match(r, p)) is not None]
             val_exact_num = (sum(1 for m in num_matches if m) / len(num_matches)) if num_matches else 0.0
+            digit_cers = [dc for r, p in zip(val_refs, val_preds) if (dc := _digit_only_cer(r, p)) is not None]
+            val_digit_cer = float(np.mean(digit_cers)) if digit_cers else 1.0
             val_blank_ratio = (blank_timesteps / max(1, total_timesteps)) if total_timesteps else 1.0
             val_empty_pred_ratio = (
                 sum(1 for p in val_preds if not p.strip()) / max(1, len(val_preds)) if val_preds else 1.0
             )
+            val_sample_examples = [
+                {"gt": r, "pred": p}
+                for r, p in list(zip(val_refs, val_preds))[:6]
+            ]
             ep_sec = round(time.monotonic() - t_ep, 2)
             ep_mem = sample_memory_telemetry(use_cuda)
 
@@ -474,10 +488,12 @@ def train_crnn(
                 "val_loss": round(avg_val_loss, 5),
                 "val_cer": round(val_cer, 5),
                 "val_wer": round(val_wer, 5),
+                "val_digit_cer": round(val_digit_cer, 5),
                 "val_exact_match": round(val_exact, 4),
                 "val_exact_numerical_accuracy": round(val_exact_num, 4),
                 "val_ctc_blank_ratio": round(val_blank_ratio, 4),
                 "val_empty_prediction_ratio": round(val_empty_pred_ratio, 4),
+                "val_examples": val_sample_examples,
                 "lr": round(float(optimizer.param_groups[0]["lr"]), 7),
                 "epoch_seconds": ep_sec,
                 "peak_vram_mb": ep_mem["vram_peak_mb"],

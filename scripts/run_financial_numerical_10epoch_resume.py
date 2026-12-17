@@ -58,6 +58,7 @@ def main() -> None:
             f"[train-e10] epoch={ep_num}/10 "
             f"train_loss={ep['train_loss']:.4f} val_loss={ep['val_loss']:.4f} "
             f"val_cer={ep['val_cer']*100:.2f}% val_wer={ep['val_wer']*100:.2f}% "
+            f"digit_cer={ep.get('val_digit_cer', 1.0)*100:.2f}% "
             f"val_exact_str={ep['val_exact_match']*100:.2f}% "
             f"val_exact_num={ep.get('val_exact_numerical_accuracy', 0.0)*100:.2f}% "
             f"ctc_blank={ep.get('val_ctc_blank_ratio', 0.0)*100:.1f}% "
@@ -66,6 +67,8 @@ def main() -> None:
             f"time={ep['epoch_seconds']}s",
             flush=True,
         )
+        for ex in ep.get("val_examples", [])[:4]:
+            print(f"    [val-ex] GT: {ex['gt']:24s} | Pred: {ex['pred']}", flush=True)
 
     print(f"[train-e10] Resuming from {last_ckpt} -> target 10 total epochs (early_stopping_patience=4 on val_cer)...", flush=True)
     cfg = CRNNTrainingConfig(
@@ -115,6 +118,9 @@ def main() -> None:
     axes[0].legend()
 
     axes[1].plot(epochs, [h["val_cer"] * 100.0 for h in history], marker="o", color="#F59E0B", label="Val CER (%)")
+    digit_pts = [(h["epoch"], h["val_digit_cer"] * 100.0) for h in history if "val_digit_cer" in h]
+    if digit_pts:
+        axes[1].plot([p[0] for p in digit_pts], [p[1] for p in digit_pts], marker="d", color="#8B5CF6", label="Digit CER (%)")
     axes[1].plot(epochs, [h["val_wer"] * 100.0 for h in history], marker="^", color="#EF4444", label="Val WER (%)")
     axes[1].plot(
         epochs,

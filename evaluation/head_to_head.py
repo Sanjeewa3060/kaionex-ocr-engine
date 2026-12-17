@@ -50,15 +50,25 @@ def _exact_numerical_match(ref: str, hyp: str) -> bool | None:
     return ref_nums == hyp_nums
 
 
+def _digit_only_cer(ref: str, hyp: str) -> float | None:
+    rd = "".join(c for c in normalize_unicode_text(ref) if c.isdigit())
+    if not rd:
+        return None
+    hd = "".join(c for c in normalize_unicode_text(hyp) if c.isdigit())
+    return character_error_rate(rd, hd)
+
+
 def _score_predictions(refs: list[str], preds: list[str], latencies_ms: list[float]) -> dict[str, Any]:
     cers = [character_error_rate(r, p) for r, p in zip(refs, preds)]
     wers = [word_error_rate(r, p) for r, p in zip(refs, preds)]
+    digit_cers = [dc for r, p in zip(refs, preds) if (dc := _digit_only_cer(r, p)) is not None]
     exact_str = [1 if _exact_string_match(r, p) else 0 for r, p in zip(refs, preds)]
     num_checks = [m for r, p in zip(refs, preds) if (m := _exact_numerical_match(r, p)) is not None]
     return {
         "sample_count": len(refs),
         "mean_cer": round(float(np.mean(cers)), 5) if cers else 1.0,
         "mean_wer": round(float(np.mean(wers)), 5) if wers else 1.0,
+        "digit_only_cer": round(float(np.mean(digit_cers)), 5) if digit_cers else None,
         "exact_string_accuracy": round(sum(exact_str) / max(1, len(exact_str)), 4) if exact_str else 0.0,
         "exact_numerical_accuracy": (
             round(sum(1 for x in num_checks if x) / len(num_checks), 4) if num_checks else None
