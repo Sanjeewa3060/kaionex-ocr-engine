@@ -14,6 +14,7 @@ from app.security.subscriptions import SubscriptionManager
 from app.services.generator_jobs import SyntheticGeneratorJobManager
 from app.services.job_store import AsyncJobStore
 from app.services.pipeline import OCRDocumentPipeline
+from app.services.real_world_validation import RealWorldValidationService
 from app.services.studio_store import StudioDatasetStore
 from app.services.supabase_studio import SupabaseStudioStore, build_studio_store
 from models.registry import ModelRegistry, get_model_registry
@@ -90,6 +91,20 @@ def get_generator_job_manager(request: Request) -> SyntheticGeneratorJobManager:
         mgr = SyntheticGeneratorJobManager(root_dir=f"{settings.studio_data_dir}/generated")
         request.app.state.generator_job_manager = mgr
     return mgr
+
+
+def get_real_world_validation_service(request: Request) -> RealWorldValidationService:
+    svc = getattr(request.app.state, "real_world_validation_service", None)
+    if svc is None:
+        settings = get_app_settings(request)
+        store = get_studio_store(request)
+        supa_client = store.client if isinstance(store, SupabaseStudioStore) else None
+        svc = RealWorldValidationService(
+            storage_root=f"{settings.studio_data_dir}/real_world_validation",
+            supabase_client=supa_client,
+        )
+        request.app.state.real_world_validation_service = svc
+    return svc
 
 
 async def require_authenticated_user(

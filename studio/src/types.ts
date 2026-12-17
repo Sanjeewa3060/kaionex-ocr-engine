@@ -1,6 +1,7 @@
 export type StudioTab =
   | 'overview'
   | 'ocr-test'
+  | 'real-world'
   | 'datasets'
   | 'generator'
   | 'annotations'
@@ -448,4 +449,136 @@ export interface TrainingDashboardResponse {
     path: string;
     size_kb: number;
   }>;
+}
+
+export type RealWorldSplit = 'diagnostic_60' | 'independent_eval_200';
+
+export interface NumericalEngineEvaluation {
+  ground_truth: string;
+  prediction: string;
+  gt_canonical_numeric: string;
+  pred_canonical_numeric: string;
+  gt_digits_only: string;
+  pred_digits_only: string;
+  gt_decimal_value: string | null;
+  pred_decimal_value: string | null;
+  cer: number;
+  digit_cer: number;
+  wer: number;
+  exact_string_match: boolean;
+  exact_numerical_match: boolean;
+  numeric_value_match: boolean;
+  error_categories: string[];
+  latency_ms: number;
+  confidence?: number;
+}
+
+export interface RealWorldAggregateMetrics {
+  sample_count: number;
+  mean_cer: number;
+  mean_digit_cer: number;
+  mean_wer: number;
+  exact_string_accuracy: number;
+  exact_numerical_accuracy: number;
+  numeric_value_accuracy: number;
+  mean_latency_ms: number;
+}
+
+export interface RealWorldSplitProgress {
+  label: string;
+  target_samples: number;
+  target_writers: number;
+  purpose: string;
+  recorded_samples: number;
+  unique_writers: number;
+  writer_ids: string[];
+  sample_progress_percent: number;
+  writer_progress_percent: number;
+  target_met: boolean;
+  rapidocr_metrics: RealWorldAggregateMetrics | null;
+  custom_ocr_metrics: RealWorldAggregateMetrics | null;
+}
+
+export interface RealWorldSampleRecord {
+  sample_id: string;
+  created_at: string;
+  dataset_split: RealWorldSplit;
+  anonymous_writer_id: string;
+  consent_granted: boolean;
+  consent_source: string;
+  recorded_by: string;
+  data_origin: string;
+  is_genuine_handwriting: boolean;
+  source_filename: string;
+  image_path: string;
+  supabase_storage_path?: string | null;
+  sha256: string;
+  crop_applied: boolean;
+  image_width: number;
+  image_height: number;
+  ground_truth: string;
+  notes: string;
+  custom_model_version: string;
+  custom_model_ready: boolean;
+  experimental_status: string;
+  rapidocr: NumericalEngineEvaluation;
+  custom_ocr: NumericalEngineEvaluation;
+  image_data_uri?: string;
+}
+
+export interface SyntheticErrorAnalysisRow {
+  index: number;
+  sample_id: string;
+  group_id: string;
+  pattern: string;
+  ground_truth: string;
+  custom_prediction: string;
+  custom_confidence: number;
+  rapidocr_prediction: string;
+  rapidocr_exact_numerical: boolean;
+  custom_cer: number;
+  custom_digit_cer: number;
+  gt_canonical_numeric: string;
+  pred_canonical_numeric: string;
+  error_categories: string[];
+}
+
+export interface Synthetic875ErrorAnalysis {
+  generated_at: string;
+  model_version: string;
+  total_test_samples: number;
+  exact_numerical_correct: number;
+  exact_numerical_incorrect: number;
+  exact_numerical_accuracy: number;
+  exact_string_correct: number;
+  string_only_formatting_mismatches: number;
+  category_counts: Record<string, number>;
+  pattern_counts: Record<string, number>;
+  incorrect_numerical_predictions: SyntheticErrorAnalysisRow[];
+}
+
+export interface RealWorldValidationSummaryResponse {
+  generated_at: string;
+  custom_model_version: string;
+  custom_model_available: boolean;
+  experimental_status: string;
+  auto_deploy_blocked: boolean;
+  real_samples_recorded: number;
+  status: 'evaluated' | 'awaiting_real_handwritten_samples';
+  leakage_audit: {
+    zero_cross_split_writer_overlap: boolean;
+    overlapping_writers: string[];
+  };
+  split_progress: Record<RealWorldSplit, RealWorldSplitProgress>;
+  overall_real_metrics: {
+    rapidocr: RealWorldAggregateMetrics | null;
+    custom_ocr: RealWorldAggregateMetrics | null;
+  };
+  error_taxonomy: {
+    custom_ocr: Record<string, number>;
+    rapidocr: Record<string, number>;
+  };
+  recent_samples: RealWorldSampleRecord[];
+  incorrect_real_samples: RealWorldSampleRecord[];
+  synthetic_875_error_analysis: Synthetic875ErrorAnalysis | null;
 }

@@ -8,6 +8,9 @@ import type {
   DatasetStatsResponse,
   GeneratorJobStatus,
   GeneratorOptionsResponse,
+  RealWorldSampleRecord,
+  RealWorldSplit,
+  RealWorldValidationSummaryResponse,
   StudioOCRTestResponse,
   StudioOverviewResponse,
   StudioSettingsConfig,
@@ -345,6 +348,42 @@ export class StudioApiClient {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
+  }
+
+  public getRealWorldValidationSummary(split?: RealWorldSplit): Promise<RealWorldValidationSummaryResponse> {
+    const qs = split ? `?dataset_split=${encodeURIComponent(split)}` : '';
+    return this.request<RealWorldValidationSummaryResponse>(`/api/v1/studio/validation/real-world/summary${qs}`);
+  }
+
+  public evaluateRealWorldSample(formData: FormData): Promise<RealWorldSampleRecord> {
+    return this.request<RealWorldSampleRecord>('/api/v1/studio/validation/real-world/evaluate', {
+      method: 'POST',
+      body: formData,
+    });
+  }
+
+  private async requestText(path: string, accept: string, retried = false): Promise<string> {
+    const token = await this.getAccessToken();
+    const headers = await this.buildHeaders(token, { Accept: accept });
+    const resp = await fetch(`${this.base}${path}`, { headers });
+    if (resp.status === 401 && !retried) {
+      const refreshed = await this.refreshOnUnauthorized();
+      if (refreshed) return this.requestText(path, accept, true);
+    }
+    if (!resp.ok) {
+      const body = await resp.json().catch(() => ({}));
+      throw new ApiError(body?.error?.message || `Request failed (HTTP ${resp.status})`, resp.status, body?.error?.code);
+    }
+    return resp.text();
+  }
+
+  public downloadRealWorldCsv(split?: RealWorldSplit): Promise<string> {
+    const qs = split ? `?dataset_split=${encodeURIComponent(split)}` : '';
+    return this.requestText(`/api/v1/studio/validation/real-world/export.csv${qs}`, 'text/csv');
+  }
+
+  public fetchCollectionTemplateHtml(): Promise<string> {
+    return this.requestText('/api/v1/studio/validation/real-world/template', 'text/html');
   }
 
   public async rawEndpointCall(

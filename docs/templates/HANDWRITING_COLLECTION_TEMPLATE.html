@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KAIONEX OCR v0.4.1 — Sri Lankan Financial Handwriting Collection Sheet (20 Amounts)</title>
+  <style>
+    @page { size: A4 portrait; margin: 12mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      color: #0C111D;
+      background: #FFFFFF;
+      margin: 0;
+      padding: 16px;
+      font-size: 12px;
+    }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      background: #0C111D;
+      color: #FFFFFF;
+      border-radius: 8px;
+    }
+    .toolbar button {
+      background: #00925F;
+      color: #FFFFFF;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .sheet {
+      max-width: 190mm;
+      margin: 0 auto;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 2.5px solid #00925F;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+    .brand {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      color: #0C111D;
+    }
+    .brand span { color: #00925F; }
+    .subtitle { font-size: 11px; color: #475569; margin-top: 2px; }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1.6fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding: 8px 10px;
+      border: 1px solid #CBD5E1;
+      border-radius: 6px;
+      background: #F8FAFC;
+    }
+    .meta-field label {
+      display: block;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #475569;
+      margin-bottom: 3px;
+    }
+    .write-line {
+      border-bottom: 1.5px solid #64748B;
+      height: 18px;
+    }
+    .consent-box {
+      border: 1px solid #00925F;
+      background: #F0FDF4;
+      border-radius: 6px;
+      padding: 7px 10px;
+      margin-bottom: 10px;
+      font-size: 10.5px;
+      line-height: 1.35;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 12px;
+    }
+    .card {
+      border: 1px solid #CBD5E1;
+      border-radius: 6px;
+      padding: 6px 8px;
+      break-inside: avoid;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 4px;
+    }
+    .idx {
+      font-size: 10px;
+      font-weight: 700;
+      color: #00925F;
+    }
+    .prompt {
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #0C111D;
+    }
+    .hint {
+      font-size: 9px;
+      color: #64748B;
+    }
+    .writing-box {
+      position: relative;
+      height: 16.5mm;
+      border: 1.2px dashed #94A3B8;
+      border-radius: 4px;
+      background: #FFFFFF;
+    }
+    .writing-box::before,
+    .writing-box::after {
+      content: "";
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      border-color: #00925F;
+      border-style: solid;
+    }
+    .writing-box::before {
+      top: -1px; left: -1px;
+      border-width: 2px 0 0 2px;
+    }
+    .writing-box::after {
+      bottom: -1px; right: -1px;
+      border-width: 0 2px 2px 0;
+    }
+    .footer {
+      margin-top: 10px;
+      font-size: 9.5px;
+      color: #475569;
+      display: flex;
+      justify-content: space-between;
+      border-top: 1px solid #E2E8F0;
+      padding-top: 6px;
+    }
+    @media print {
+      body { padding: 0; }
+      .toolbar { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div><strong>KAIONEX OCR v0.4.1</strong> — Printable Handwriting Collection Sheet (20 Sri Lankan Financial Amounts)</div>
+    <button onclick="window.print()">Print / Save as PDF</button>
+  </div>
+
+  <div class="sheet">
+    <div class="header">
+      <div>
+        <div class="brand">KAIONEX <span>OCR Engine</span> — Real-World Financial Handwriting Sheet</div>
+        <div class="subtitle">Write each prompt naturally inside the blank box using your normal handwriting (ballpoint/gel pen). Do NOT write real names or account numbers.</div>
+      </div>
+      <div style="text-align:right; font-size:10px; color:#475569;">
+        <div><strong>Template v0.4.1</strong></div>
+        <div>20 Financial Prompts</div>
+      </div>
+    </div>
+
+    <div class="meta-grid">
+      <div class="meta-field">
+        <label>Anonymous Writer ID (e.g. rw_writer_001)</label>
+        <div class="write-line"></div>
+      </div>
+      <div class="meta-field">
+        <label>Dataset Partition (Pick ONE — Never Mix Writers!)</label>
+        <div style="margin-top:4px; font-size:10.5px;">
+          &#9744; Diagnostic Set (60 / 6+ writers) &nbsp;&nbsp;
+          &#9744; Independent Eval (200+ / 15+ writers)
+        </div>
+      </div>
+      <div class="meta-field">
+        <label>Pen &amp; Date (DD/MM/YYYY)</label>
+        <div class="write-line"></div>
+      </div>
+    </div>
+
+    <div class="consent-box">
+      <strong>&#9744; Explicit Consent Required:</strong> I voluntarily provide these synthetic-prompt handwritten financial samples for private KAIONEX OCR evaluation and research. No personally identifiable information or real bank account credentials are included. Samples are stored privately with Row-Level Security and are never published to GitHub.
+    </div>
+
+    <div class="grid">
+      <div class="card"><div class="card-head"><span class="idx">#01</span><span class="prompt">Rs. 80/=</span><span class="hint">Small fare</span></div><div class="writing-box"></div></div>
+      <div class="card"><div class="card-head"><span class="idx">#02</span><span class="prompt">Rs. 150.00</span><span class="hint">Bus fare + decimals</span></div><div class="writing-box"></div></div>
+      <div class="card"><div class="card-head"><span class="idx">#03</span><span class="prompt">LKR 275.50</span><span class="hint">LKR + .50</span></div><div class="writing-box"></div></div>
+      <div class="card"><div class="card-head"><span class="idx">#04</span><span class="prompt">Rs. 450/=</span><span class="hint">Milk / shop bill</span></div><div class="writing-box"></div></div>
+      <div class="card"><div class="card-head"><span class="idx">#05</span><span class="prompt">LKR 850.25</span><span class="hint">.25 decimal</span></div><div class="writing-box"></div></div>
+      <div class="card"><div class="card-head"><span class="idx">#06</span><span class="prompt">Rs. 1,250.00</span><span class="hint">Comma + .00</span></div><div class="writing-box"></div></div>
+      <div class="card"><div class="card-head"><span class="idx">#07</span><span class="prompt">LKR 2,700.00</span><span class="hint">Repeated zeros</span></div><div class="writing-box"></div></div>
+      <div class="card"><div class="card-head"><span class="idx">#08</span><span class="prompt">Rs. 3,450/-</span><span class="hint">/- suffix</span></div><div class="writing-box"></div></div>
+      <div class="card"><div class="card-head"><span class="idx">#09</span><span class="prompt">Rs. 5,555.50</span><span class="hint">Repeated 5s</span></div><div class="writing-box"></div></div>
+      <div class="card"><div class="card-head"><span class="idx">#10</span><span class="prompt">LKR 9,690.00</span><span class="hint">Comma grouping</span></div><div class="writing-box"></div></div>
+      <div class="card"><div class="card-head"><span class="idx">#11</span><span class="prompt">Rs. 10,000/=</span><span class="hint">4 trailing zeros</span></div><div class="writing-box"></div></div>
+      <div class="card"><div class="card-head"><span class="idx">#12</span><span class="prompt">LKR 14,684.75</span><span class="hint">.75 decimal</span></div><div class="writing-box"></div></div>
+      <div class="card"><div class="card-head"><span class="idx">#13</span><span class="prompt">Rs. 28,300/=</span><span class="hint">Repeated zeros</span></div><div class="writing-box"></div></div>
+      <div class="card"><div class="card-head"><span class="idx">#14</span><span class="prompt">LKR 44,231.05</span><span class="hint">Repeated 4s + .05</span></div><div class="writing-box"></div></div>
+      <div class="card"><div class="card-head"><span class="idx">#15</span><span class="prompt">Rs. 99,999/=</span><span class="hint">Repeated 9s</span></div><div class="writing-box"></div></div>
+      <div class="card"><div class="card-head"><span class="idx">#16</span><span class="prompt">LKR 125,000.00</span><span class="hint">6-digit total</span></div><div class="writing-box"></div></div>
+      <div class="card"><div class="card-head"><span class="idx">#17</span><span class="prompt">2 x 450.00 = 900.00</span><span class="hint">Qty x price</span></div><div class="writing-box"></div></div>
+      <div class="card"><div class="card-head"><span class="idx">#18</span><span class="prompt">3 x 1250 = 3750</span><span class="hint">Integer mult</span></div><div class="writing-box"></div></div>
+      <div class="card"><div class="card-head"><span class="idx">#19</span><span class="prompt">Date: 17/12/2026</span><span class="hint">SL date format</span></div><div class="writing-box"></div></div>
+      <div class="card"><div class="card-head"><span class="idx">#20</span><span class="prompt">INV-482900</span><span class="hint">Invoice + 00</span></div><div class="writing-box"></div></div>
+    </div>
+
+    <div class="footer">
+      <span>KAIONEX OCR Engine v0.4.1 — Private Real-World Validation Protocol</span>
+      <span>Tip: Photograph under even daylight &amp; crop each box in KAIONEX OCR Studio -&gt; Real-World Validation</span>
+    </div>
+  </div>
+</body>
+</html>

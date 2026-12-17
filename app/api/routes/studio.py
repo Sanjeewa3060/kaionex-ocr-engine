@@ -21,12 +21,13 @@ from typing import Any, Literal
 
 import cv2
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from app.api.dependencies import (
     get_app_settings,
     get_generator_job_manager,
     get_ocr_pipeline,
+    get_real_world_validation_service,
     get_registry,
     get_studio_store,
     require_studio_admin,
@@ -58,6 +59,11 @@ from app.security.auth import AuthenticatedUser
 from app.security.file_validator import validate_uploaded_image
 from app.services.generator_jobs import SyntheticGeneratorJobManager
 from app.services.pipeline import OCRDocumentPipeline
+from app.services.real_world_validation import (
+    RealWorldSplit,
+    RealWorldValidationError,
+    RealWorldValidationService,
+)
 from app.services.studio_store import StudioDatasetStore
 from models.registry import ModelRegistry
 from training.public_datasets import import_public_dataset, list_public_datasets
@@ -628,3 +634,128 @@ async def studio_import_public_dataset(
         raise AuthorizationError(str(exc)) from exc
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
+
+
+# ---------------------------------------------------------------------------
+# v0.4.1 — Real-World Financial Numerical OCR Validation
+# ---------------------------------------------------------------------------
+
+
+@router.get(
+    "/validation/real-world/summary",
+    summary="Real-world handwriting validation metrics, split progress (60 / 200+), anti-leakage audit, and synthetic 20-error analysis",
+)
+async def studio_real_world_validation_summary(
+    dataset_split: RealWorldSplit | None = Query(default=None),
+    include_previews: bool = Query(default=True),
+    user: AuthenticatedUser = Depends(require_studio_staff),
+    service: RealWorldValidationService = Depends(get_real_world_validation_service),
+) -> dict[str, Any]:
+    return await asyncio.to_thread(
+        service.get_summary,
+        dataset_split=dataset_split,
+        include_previews=include_previews,
+    )
+
+
+@router.post(
+    "/validation/real-world/evaluate",
+    summary="Crop, validate consent & anti-leakage, and run side-by-side RapidOCR vs Custom ONNX evaluation on a real handwritten financial sample",
+)
+async def studio_real_world_validation_evaluate(
+    file: UploadFile = File(...),
+    ground_truth: str = Form(...),
+    anonymous_writer_id: str = Form(...),
+    dataset_split: RealWorldSplit = Form(default="diagnostic_60"),
+    consent_granted: bool = Form(default=False),
+    consent_source: Literal["authorized_internal", "user_consented"] = Form(default="authorized_internal"),
+    notes: str = Form(default=""),
+    crop_x: float | None = Form(default=None),
+    crop_y: float | None = Form(default=None),
+    crop_w: float | None = Form(default=None),
+    crop_h: float | None = Form(default=None),
+    user: AuthenticatedUser = Depends(require_studio_staff),
+    settings: Settings = Depends(get_app_settings),
+    store: StudioDatasetStore = Depends(get_studio_store),
+    service: RealWorldValidationService = Depends(get_real_world_validation_service),
+):
+    raw_bytes = await file.read(settings.max_upload_bytes + 1)
+    validated = validate_uploaded_image(
+        raw_bytes,
+        filename=file.filename,
+        content_type=file.content_type,
+        settings=settings,
+    )
+
+    def _exec():
+        return service.evaluate_and_record(
+            image_bytes=validated.raw_bytes,
+            filename=validated.filename,
+            ground_truth=ground_truth,
+            anonymous_writer_id=anonymous_writer_id,
+            dataset_split=dataset_split,
+            consent_granted=consent_granted,
+            consent_source=consent_source,
+            actor_user_id=user.user_id,
+            notes=notes,
+            crop_x=crop_x,
+            crop_y=crop_y,
+            crop_w=crop_w,
+            crop_h=crop_h,
+        )
+
+    try:
+        result = await asyncio.wait_for(asyncio.to_thread(_exec), timeout=settings.request_timeout_seconds)
+    except TimeoutError as exc:
+        raise ProcessingTimeoutError(settings.request_timeout_seconds) from exc
+    except RealWorldValidationError as exc:
+        code = "REAL_WORLD_LEAKAGE_OR_DUPLICATE" if exc.status_code == 409 else "REAL_WORLD_VALIDATION_ERROR"
+        return JSONResponse(status_code=exc.status_code, content={"error": {"code": code, "message": str(exc)}})
+
+    if hasattr(store, "record_audit_log"):
+        store.record_audit_log(
+            actor_user_id=user.user_id,
+            action="real_world_numerical_validation_recorded",
+            resource_type="real_world_validation_sample",
+            resource_id=str(result.get("sample_id", "")),
+            metadata={
+                "dataset_split": dataset_split,
+                "anonymous_writer_id": anonymous_writer_id.strip(),
+                "consent_granted": True,
+                "custom_exact_numerical": result.get("custom_ocr", {}).get("exact_numerical_match"),
+                "rapidocr_exact_numerical": result.get("rapidocr", {}).get("exact_numerical_match"),
+            },
+        )
+    return result
+
+
+@router.get(
+    "/validation/real-world/export.csv",
+    summary="Download RFC-4180 UTF-8 CSV report of recorded real-world side-by-side evaluations",
+)
+async def studio_real_world_validation_export_csv(
+    dataset_split: RealWorldSplit | None = Query(default=None),
+    user: AuthenticatedUser = Depends(require_studio_staff),
+    service: RealWorldValidationService = Depends(get_real_world_validation_service),
+) -> Response:
+    csv_body = await asyncio.to_thread(service.export_csv, dataset_split=dataset_split)
+    suffix = dataset_split or "all_splits"
+    return Response(
+        content=csv_body,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="kaionex_real_world_validation_{suffix}.csv"'},
+    )
+
+
+@router.get(
+    "/validation/real-world/template",
+    response_class=HTMLResponse,
+    summary="Return printable A4 handwriting collection sheet with 20 Sri Lankan financial amounts",
+)
+async def studio_real_world_collection_template(
+    user: AuthenticatedUser = Depends(require_studio_staff),
+) -> HTMLResponse:
+    template_path = Path("docs/templates/HANDWRITING_COLLECTION_TEMPLATE.html")
+    if not template_path.is_file():
+        return HTMLResponse(content="<h1>Template not found</h1>", status_code=404)
+    return HTMLResponse(content=template_path.read_text(encoding="utf-8"))

@@ -2,6 +2,16 @@
 
 All notable changes to **KAIONEX OCR Engine** are documented in this file.
 
+## [0.4.1-dev] — 2026-12-17 (branch `feature/local-training-v0.4.0`)
+
+### Added
+- **20-Error Deep Analysis (`scripts/analyze_financial_numerical_errors.py`, `docs/FINANCIAL_NUMERICAL_ERROR_ANALYSIS_V041.md`)**: Analyzed all 20 incorrect numerical predictions out of 875 held-out synthetic test samples using the frozen Epoch 5 ONNX checkpoint (`crnn-ctc-financial-numerical-v0.4.0-exp-e10.onnx`, read-only, untouched). Diagnosed exact failure modes: decimal-point drops/comma confusions (`9`), thousands-separator/date-slash splits (`5`), leading-digit substitutions (`4`), and CTC repeated-digit collapses (`2` on `.00` inside `qty x price = total`), plus `8` harmless `Rs` vs `Rs.` formatting diffs.
+- **Strict Financial Numerical Evaluation Module (`evaluation/numerical_metrics.py`)**: Verified handling of decimal points, thousands separators, Sri Lankan currency prefixes/suffixes (`Rs.`, `LKR`, `රු.`, `ரூ.`, `/=`, `/-`), repeated-digit collapse detection, missing/extra/substituted digits, CER, Digit-Only CER, WER, and canonical numeric token matching.
+- **Real-World Financial Numerical Validation Backend (`app/services/real_world_validation.py`, `/api/v1/studio/validation/real-world/*`)**: Added 4 RBAC-protected Studio endpoints (`GET /summary`, `POST /evaluate`, `GET /export.csv`, `GET /template`) enforcing explicit consent (`consent_granted=true`), anonymous writer IDs, private local + Supabase Storage persistence, two strictly writer-disjoint & SHA-256-disjoint real-world partitions (`diagnostic_60`: 60 samples / 6+ writers, `independent_eval_200`: 200+ samples / 15+ writers), HTTP `409` anti-leakage checks against training/validation manifests and cross-split writer reuse, cropped side-by-side RapidOCR vs frozen Custom CRNN ONNX inference, honest `awaiting_real_handwritten_samples` zero-sample reporting, and RFC-4180 CSV export.
+- **KAIONEX OCR Studio Real-World Validation UI (`studio/src/components/RealWorldValidationPanel.tsx`)**: Added photo upload, live browser camera capture, interactive drag-to-crop overlay, ground-truth & writer-ID/consent verification form, side-by-side RapidOCR vs Custom OCR result cards (CER, Digit Error Rate, exact numerical accuracy, latency, error badges), partition progress meters, aggregate comparison & error-taxonomy charts, one-click CSV download, one-click printable A4 sheet button, and interactive Synthetic 20-Error & Real-World Incorrect Prediction analysis tabs.
+- **Printable Handwriting Collection Sheet (`docs/templates/HANDWRITING_COLLECTION_TEMPLATE.html`)**: A4 print-ready sheet with KAIONEX branding, anonymous writer ID field, single-partition selector, explicit consent statement, and 20 diverse Sri Lankan financial prompts with blank writing boxes.
+- **Automated Verification (`tests/test_v041_real_world_validation.py`)**: Added 9 new unit and integration tests covering all numerical edge cases, RBAC (`401`/`403`), consent guard (`400`), crop + side-by-side eval, duplicate SHA-256 & cross-split/manifest leakage (`409`), CSV export, and printable template (`52/52 pytest` passing; Studio TypeScript + Vite build 0 errors).
+
 ## [0.4.0-dev] — 2026-12-16 (branch `feature/local-training-v0.4.0`)
 
 ### Added

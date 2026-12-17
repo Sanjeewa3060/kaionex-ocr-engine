@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   BarChart3,
   Boxes,
+  ClipboardCheck,
   Cpu,
   Database,
   FlaskConical,
@@ -34,6 +35,7 @@ import { LoginView } from './components/LoginView';
 import { ModelsPanel, SettingsPanel } from './components/ModelsAndSettingsPanel';
 import { OcrTesterPanel } from './components/OcrTesterPanel';
 import { OverviewPanel } from './components/OverviewPanel';
+import { RealWorldValidationPanel } from './components/RealWorldValidationPanel';
 import { TrainingPanel } from './components/TrainingPanel';
 import type {
   AuthConfigResponse,
@@ -54,6 +56,7 @@ const NAV_ITEMS: Array<{
 }> = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'ocr-test', label: 'OCR Testing', icon: FlaskConical },
+  { id: 'real-world', label: 'Real-World Validation', icon: ClipboardCheck },
   { id: 'datasets', label: 'Datasets', icon: Database },
   { id: 'generator', label: 'Dataset Generator', icon: Sparkles },
   { id: 'annotations', label: 'Annotations', icon: PenTool },
@@ -474,6 +477,7 @@ export default function App() {
             />
           )}
           {tab === 'ocr-test' && <OcrTesterPanel api={api} onDatasetUpdated={refreshOverview} />}
+          {tab === 'real-world' && <RealWorldValidationPanel api={api} />}
           {tab === 'datasets' && (
             <DatasetsPanel
               api={api}
