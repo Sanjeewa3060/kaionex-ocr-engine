@@ -166,15 +166,19 @@ def _build_crnn_track_notebook(
 
 - **Bundle Archive**: `tmp/v030_colab_bundles/{zip_filename}` ({expected_summary})
 - **Model Architecture**: Custom Multilingual `CRNN + CTC` (`MultilingualCRNN`, Tamil + Sinhala + English Unicode NFC vocabulary)
-- **Default Run Mode**: `{default_epochs}`-epoch experimental run (`AUTO_RESUME = True` recovers cleanly from `last_crnn.pt` if interrupted)
-- **Output Directory**: `checkpoints/local/{run_name}/` (gitignored; automatically monitored by **KAIONEX OCR Studio -> Model Training Dashboard**)
+- **Low-RAM / 4 GB VRAM Safeguards**: `BATCH_SIZE = 4`, `GRADIENT_ACCUMULATION_STEPS = 4` (effective batch `16`), `NUM_WORKERS = 0`, `LAZY_LOAD = True`, automatic `pin_memory=False` when free RAM < 2 GB, AMP mixed precision with **FP32 `CTCLoss`**, live RAM/VRAM telemetry, and automatic **OOM recovery**.
+- **Two-Stage Execution**:
+  - **Stage A (Cell 4)**: Fast `150`-sample GPU smoke test (`SMOKE_EPOCHS = 2`) into `checkpoints/local/{run_name}_smoke/`.
+  - **Stage B (Cell 5)**: Full `{default_epochs}`-epoch experiment (`RUN_FULL_EXPERIMENT = False` safety guard — flip to `True` only after reviewing Stage A memory & smoke metrics).
+- **Output Directory**: `checkpoints/local/{run_name}/` (gitignored; live-monitored in **KAIONEX OCR Studio -> Model Training**).
 - **Governance**: Experimental weights are **NEVER** deployed automatically (`auto_deploy_blocked = True`).
 
 {notes_md}"""
             ),
             _code(_PROJECT_ROOT_CELL),
             _code(
-                f"""import json, os, time, zipfile
+                f"""# CELL 2 — Pre-Flight Hardware, RAM & GPU VRAM Check + Safe Low-RAM Hyperparameters
+import gc, json, os, time, zipfile
 from pathlib import Path
 import psutil, torch
 import matplotlib.pyplot as plt
@@ -183,35 +187,70 @@ RUN_NAME = '{run_name}'
 MODEL_VERSION = '{model_version}'
 ZIP_PATH = REPO_ROOT / 'tmp' / 'v030_colab_bundles' / '{zip_filename}'
 WORK_DIR = REPO_ROOT / 'tmp' / 'local_training_work' / RUN_NAME
+SMOKE_CKPT_DIR = REPO_ROOT / 'checkpoints' / 'local' / f'{{RUN_NAME}}_smoke'
 CKPT_DIR = REPO_ROOT / 'checkpoints' / 'local' / RUN_NAME
-CKPT_DIR.mkdir(parents=True, exist_ok=True)
 
-# Experimental training hyperparameters (auto-tuned for local RTX 3050 4GB VRAM or CPU)
+# Live RAM & VRAM telemetry check
+vm = psutil.virtual_memory()
 CUDA_OK = torch.cuda.is_available()
-VRAM_GB = torch.cuda.get_device_properties(0).total_memory / (1024**3) if CUDA_OK else 0.0
+VRAM_FREE_GB, VRAM_TOTAL_GB = (0.0, 0.0)
+if CUDA_OK:
+    free_b, total_b = torch.cuda.mem_get_info(0)
+    VRAM_FREE_GB = round(free_b / (1024**3), 2)
+    VRAM_TOTAL_GB = round(total_b / (1024**3), 2)
+
+RAM_AVAIL_GB = round(vm.available / (1024**3), 2)
+RAM_TOTAL_GB = round(vm.total / (1024**3), 2)
+
+# Constrained-RAM / RTX 3050 Safe Configuration
 EPOCHS = {default_epochs}
-BATCH_SIZE = 32 if (CUDA_OK and VRAM_GB >= 3.5) else (16 if CUDA_OK else 16)
+BATCH_SIZE = 4
+GRADIENT_ACCUMULATION_STEPS = 4  # Effective batch size = 4 * 4 = 16
+NUM_WORKERS = 0
+LAZY_LOAD = True
+USE_AMP = bool(CUDA_OK)          # Mixed-precision forward pass with FP32 CTCLoss
+OOM_RECOVERY = True
 CPU_THREADS = min(8, psutil.cpu_count(logical=False) or 4)
-USE_AMP = bool(CUDA_OK)
 LEARNING_RATE = 1e-3
 HIDDEN_SIZE = 256
 AUTO_RESUME = True
-EVAL_MAX_SAMPLES = {eval_max_samples_expr}  # Set to None to evaluate 100% of test split
+EVAL_MAX_SAMPLES = {eval_max_samples_expr}
 
-print({{
+# Stage A Smoke Test settings (100-200 sample safe GPU check)
+SMOKE_TRAIN_SAMPLES = 150
+SMOKE_VAL_SAMPLES = 40
+SMOKE_EPOCHS = 2
+
+# Safety Gate for Stage B (flip to True ONLY after Stage A smoke test succeeds & approved)
+RUN_FULL_EXPERIMENT = False
+
+print(json.dumps({{
     'run_name': RUN_NAME,
     'model_version': MODEL_VERSION,
-    'device': f'cuda ({{torch.cuda.get_device_name(0)}}, {{VRAM_GB:.2f}} GB VRAM)' if CUDA_OK else f'cpu ({{CPU_THREADS}} threads)',
-    'epochs': EPOCHS,
+    'ram_available_gb': RAM_AVAIL_GB,
+    'ram_total_gb': RAM_TOTAL_GB,
+    'ram_used_percent': vm.percent,
+    'cuda_available': CUDA_OK,
+    'gpu_name': torch.cuda.get_device_name(0) if CUDA_OK else None,
+    'vram_free_gb': VRAM_FREE_GB,
+    'vram_total_gb': VRAM_TOTAL_GB,
     'batch_size': BATCH_SIZE,
-    'use_amp': USE_AMP,
+    'gradient_accumulation_steps': GRADIENT_ACCUMULATION_STEPS,
+    'effective_batch_size': BATCH_SIZE * GRADIENT_ACCUMULATION_STEPS,
+    'num_workers': NUM_WORKERS,
+    'lazy_load': LAZY_LOAD,
+    'use_amp_with_fp32_ctc': USE_AMP,
+    'oom_recovery': OOM_RECOVERY,
     'zip_exists': ZIP_PATH.is_file(),
-}})
+}}, indent=2))
+
+if RAM_AVAIL_GB < 1.0:
+    print('WARNING: Available system RAM is below 1.0 GB — pin_memory will be disabled automatically; consider closing unused browser tabs.')
 assert ZIP_PATH.is_file(), f'Bundle ZIP not found: {{ZIP_PATH}}'
 """
             ),
             _code(
-                """# Extract local bundle ZIP once (skips re-extraction if already extracted; never regenerates 50k data)
+                """# CELL 3 — Extract Local Bundle ZIP Once (Never Regenerates 50,000 Synthetic Samples)
 if not (WORK_DIR / 'splits' / 'train.jsonl').is_file():
     WORK_DIR.mkdir(parents=True, exist_ok=True)
     print(f'Extracting {ZIP_PATH.name} -> {WORK_DIR} ...')
@@ -232,46 +271,97 @@ print('Audit integrity_passed:', bundle_report['audit']['integrity_passed'], '| 
 """
             ),
             _code(
-                """# Run experimental CRNN + CTC training with live epoch telemetry, checkpoint saving, and recovery
+                """# CELL 4 — STAGE A: 150-Sample Low-RAM GPU Smoke Test (BS=4, GradAccum=4, Workers=0, Lazy Load, AMP+FP32 CTC)
 from training.config import CRNNTrainingConfig
 from training.train_crnn import train_crnn
 
 def on_epoch_done(ep):
     print(
-        f"Epoch {ep['epoch']:02d}/{EPOCHS} | "
+        f"Epoch {ep['epoch']:02d} | "
         f"train_loss={ep['train_loss']:.4f} | val_loss={ep['val_loss']:.4f} | "
         f"val_cer={ep['val_cer']*100:.2f}% | val_wer={ep['val_wer']*100:.2f}% | "
         f"val_exact={ep['val_exact_match']*100:.2f}% | "
-        f"time={ep['epoch_seconds']:.1f}s | vram={ep['peak_vram_mb']:.1f}MB",
+        f"time={ep['epoch_seconds']:.1f}s | peak_vram={ep['peak_vram_mb']:.1f}MB | "
+        f"ram_avail={ep['ram_available_gb']:.2f}GB ({ep['ram_used_percent']}%)",
         flush=True,
     )
 
-cfg = CRNNTrainingConfig(
+smoke_cfg = CRNNTrainingConfig(
     train_manifest=WORK_DIR / 'splits' / 'train.jsonl',
     val_manifest=WORK_DIR / 'splits' / 'val.jsonl',
     dataset_root=WORK_DIR,
-    output_dir=CKPT_DIR,
-    model_version=MODEL_VERSION,
-    epochs=EPOCHS,
+    output_dir=SMOKE_CKPT_DIR,
+    model_version=f'{MODEL_VERSION}-smoke',
+    epochs=SMOKE_EPOCHS,
     batch_size=BATCH_SIZE,
+    gradient_accumulation_steps=GRADIENT_ACCUMULATION_STEPS,
+    max_train_samples=SMOKE_TRAIN_SAMPLES,
+    max_val_samples=SMOKE_VAL_SAMPLES,
     learning_rate=LEARNING_RATE,
     hidden_size=HIDDEN_SIZE,
-    num_workers=0,
+    num_workers=NUM_WORKERS,
+    lazy_load=LAZY_LOAD,
     device='auto',
     cpu_threads=CPU_THREADS,
     use_amp=USE_AMP,
-    auto_resume=AUTO_RESUME,
+    oom_recovery=OOM_RECOVERY,
+    auto_resume=False,
 )
 
-summary = train_crnn(cfg, epoch_callback=on_epoch_done, batch_progress=True)
-print('\\nTraining finished in', summary['duration_seconds'], 'seconds | best_val_cer:', f"{summary['best_val_cer']*100:.2f}%")
-print('Best checkpoint:', summary['best_checkpoint'])
-print('Recoverable checkpoint:', summary['last_checkpoint'])
+smoke_summary = train_crnn(smoke_cfg, epoch_callback=on_epoch_done, batch_progress=True)
+ACTIVE_CKPT_DIR = SMOKE_CKPT_DIR
+ACTIVE_MODEL_VERSION = f'{MODEL_VERSION}-smoke'
+print('\\nSTAGE A SMOKE TEST COMPLETED!')
+print(json.dumps({
+    'duration_seconds': smoke_summary['duration_seconds'],
+    'device': smoke_summary['device'],
+    'gpu_name': smoke_summary['gpu_name'],
+    'batch_size': smoke_summary['batch_size'],
+    'gradient_accumulation_steps': smoke_summary['gradient_accumulation_steps'],
+    'use_amp': smoke_summary['use_amp'],
+    'amp_fallback_triggered': smoke_summary['amp_fallback_triggered'],
+    'pin_memory': smoke_summary['pin_memory'],
+    'oom_recoveries': smoke_summary['oom_recoveries'],
+    'best_val_cer': smoke_summary['best_val_cer'],
+    'memory_before': smoke_summary['memory_before'],
+    'memory_after': smoke_summary['memory_after'],
+}, indent=2))
 """
             ),
             _code(
-                """# Plot Training & Validation Loss + Validation CER & Exact Match Curves
-history = json.loads((CKPT_DIR / 'training_history.json').read_text(encoding='utf-8'))
+                """# CELL 5 — STAGE B: Full Experimental Run (Gated by RUN_FULL_EXPERIMENT = False until approved)
+if RUN_FULL_EXPERIMENT:
+    CKPT_DIR.mkdir(parents=True, exist_ok=True)
+    full_cfg = CRNNTrainingConfig(
+        train_manifest=WORK_DIR / 'splits' / 'train.jsonl',
+        val_manifest=WORK_DIR / 'splits' / 'val.jsonl',
+        dataset_root=WORK_DIR,
+        output_dir=CKPT_DIR,
+        model_version=MODEL_VERSION,
+        epochs=EPOCHS,
+        batch_size=BATCH_SIZE,
+        gradient_accumulation_steps=GRADIENT_ACCUMULATION_STEPS,
+        learning_rate=LEARNING_RATE,
+        hidden_size=HIDDEN_SIZE,
+        num_workers=NUM_WORKERS,
+        lazy_load=LAZY_LOAD,
+        device='auto',
+        cpu_threads=CPU_THREADS,
+        use_amp=USE_AMP,
+        oom_recovery=OOM_RECOVERY,
+        auto_resume=AUTO_RESUME,
+    )
+    summary = train_crnn(full_cfg, epoch_callback=on_epoch_done, batch_progress=True)
+    ACTIVE_CKPT_DIR = CKPT_DIR
+    ACTIVE_MODEL_VERSION = MODEL_VERSION
+    print('\\nSTAGE B FULL RUN COMPLETED in', summary['duration_seconds'], 's | best_val_cer:', f"{summary['best_val_cer']*100:.2f}%")
+else:
+    print('Stage B skipped (RUN_FULL_EXPERIMENT=False). Review Stage A smoke results & memory telemetry, then set RUN_FULL_EXPERIMENT = True in Cell 2 to run all epochs.')
+"""
+            ),
+            _code(
+                """# CELL 6 — Plot Training & Validation Loss + Validation CER & Exact Match Curves
+history = json.loads((ACTIVE_CKPT_DIR / 'training_history.json').read_text(encoding='utf-8'))
 epochs = [h['epoch'] for h in history]
 train_loss = [h['train_loss'] for h in history]
 val_loss = [h['val_loss'] for h in history]
@@ -281,7 +371,7 @@ val_exact = [h['val_exact_match'] * 100.0 for h in history]
 fig, axes = plt.subplots(1, 2, figsize=(12, 4.2))
 axes[0].plot(epochs, train_loss, marker='o', color='#00925F', label='Train CTC Loss')
 axes[0].plot(epochs, val_loss, marker='s', color='#38BDF8', label='Val CTC Loss')
-axes[0].set_title(f'{RUN_NAME} — CTC Loss')
+axes[0].set_title(f'{ACTIVE_CKPT_DIR.name} — CTC Loss')
 axes[0].set_xlabel('Epoch')
 axes[0].set_ylabel('Loss')
 axes[0].grid(True, alpha=0.3)
@@ -289,43 +379,44 @@ axes[0].legend()
 
 axes[1].plot(epochs, val_cer, marker='o', color='#F59E0B', label='Val CER (%)')
 axes[1].plot(epochs, val_exact, marker='s', color='#00925F', label='Val Exact Match (%)')
-axes[1].set_title(f'{RUN_NAME} — Validation Accuracy & CER')
+axes[1].set_title(f'{ACTIVE_CKPT_DIR.name} — Validation Accuracy & CER')
 axes[1].set_xlabel('Epoch')
 axes[1].set_ylabel('Percent (%)')
 axes[1].grid(True, alpha=0.3)
 axes[1].legend()
 
 plt.tight_layout()
-chart_path = CKPT_DIR / 'training_curves.png'
+chart_path = ACTIVE_CKPT_DIR / 'training_curves.png'
 plt.savefig(chart_path, dpi=150)
 plt.show()
 print('Saved chart:', chart_path)
 """
             ),
             _code(
-                """# Export Best Checkpoint to ONNX & Verify PyTorch vs ONNX Numerical Parity
+                """# CELL 7 — Export Best Checkpoint to ONNX & Verify PyTorch vs ONNX Numerical Parity
 from training.export_onnx import export_crnn_to_onnx
 
-best_ckpt = CKPT_DIR / 'best_crnn.pt'
-onnx_path = CKPT_DIR / f'{MODEL_VERSION}.onnx'
+best_ckpt = ACTIVE_CKPT_DIR / 'best_crnn.pt'
+onnx_path = ACTIVE_CKPT_DIR / f'{ACTIVE_MODEL_VERSION}.onnx'
 onnx_report = export_crnn_to_onnx(best_ckpt, onnx_path)
-(CKPT_DIR / 'onnx_export_report.json').write_text(json.dumps(onnx_report, indent=2), encoding='utf-8')
+(ACTIVE_CKPT_DIR / 'onnx_export_report.json').write_text(json.dumps(onnx_report, indent=2), encoding='utf-8')
 print(json.dumps(onnx_report, indent=2))
 assert onnx_report['onnx_verified'] is True, 'ONNX numerical parity verification failed!'
 """
             ),
             _code(
-                """# Identical-Sample, Identical-Metric Head-to-Head Evaluation: RapidOCR Baseline vs Custom CRNN (PyTorch & ONNX)
+                """# CELL 8 — Identical-Sample, Identical-Metric Evaluation: RapidOCR Baseline vs Custom CRNN (PyTorch & ONNX)
 from evaluation.head_to_head import evaluate_rapidocr_vs_custom_crnn
 
+eval_limit = 50 if ACTIVE_CKPT_DIR == SMOKE_CKPT_DIR else EVAL_MAX_SAMPLES
 eval_report = evaluate_rapidocr_vs_custom_crnn(
     test_manifest=WORK_DIR / 'splits' / 'test.jsonl',
-    checkpoint_path=CKPT_DIR / 'best_crnn.pt',
+    checkpoint_path=ACTIVE_CKPT_DIR / 'best_crnn.pt',
     dataset_root=WORK_DIR,
-    onnx_path=CKPT_DIR / f'{MODEL_VERSION}.onnx',
-    max_samples=EVAL_MAX_SAMPLES,
+    onnx_path=ACTIVE_CKPT_DIR / f'{ACTIVE_MODEL_VERSION}.onnx',
+    max_samples=eval_limit,
     device='auto',
-    output_json=CKPT_DIR / 'evaluation_comparison.json',
+    output_json=ACTIVE_CKPT_DIR / 'evaluation_comparison.json',
 )
 
 print('=== HEAD-TO-HEAD HELD-OUT TEST COMPARISON ===')
@@ -378,7 +469,8 @@ CKPT_DIR.mkdir(parents=True, exist_ok=True)
 
 CUDA_OK = torch.cuda.is_available()
 EPOCHS = 3
-BATCH_SIZE = 32 if CUDA_OK else 16
+BATCH_SIZE = 4
+GRADIENT_ACCUMULATION_STEPS = 4
 MAX_DOCS_PER_SPLIT = {'train': 600, 'val': 150, 'test': 150}  # Generates ~5,000+ line crops cleanly on local 4GB GPU
 
 assert ZIP_PATH.is_file(), f'Bundle ZIP not found: {ZIP_PATH}'
@@ -451,9 +543,12 @@ cfg = CRNNTrainingConfig(
     model_version=MODEL_VERSION,
     epochs=EPOCHS,
     batch_size=BATCH_SIZE,
+    gradient_accumulation_steps=GRADIENT_ACCUMULATION_STEPS,
     num_workers=0,
+    lazy_load=True,
     device='auto',
     use_amp=CUDA_OK,
+    oom_recovery=True,
     auto_resume=True,
 )
 summary = train_crnn(cfg, batch_progress=True)

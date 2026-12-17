@@ -74,6 +74,7 @@ datasets/uploads/
 !docs/assets/*.jpg
 
 # Runtime data & temp files
+.ipynb_checkpoints/
 tmp/
 temp/
 logs/

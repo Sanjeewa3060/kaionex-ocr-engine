@@ -38,11 +38,16 @@ def test_v040_all_7_local_notebooks_valid_and_pinned_to_kaionex_ocr_kernel():
         assert ks["name"] == "kaionex-ocr"
         assert ks["display_name"] == "Python (KAIONEX OCR)"
 
-    # Verify notebook 01 targets the exact financial numerical ZIP with 3-epoch experimental run
+    # Verify notebook 01 targets the exact financial numerical ZIP with low-RAM safeguards + 3-epoch stage
     nb01 = json.loads((local_dir / "01_financial_numerical_training.ipynb").read_text(encoding="utf-8"))
     joined01 = "\n".join("".join(c["source"]) for c in nb01["cells"])
     assert "kaionex_v030_02_financial_numerical.zip" in joined01
     assert "EPOCHS = 3" in joined01
+    assert "BATCH_SIZE = 4" in joined01
+    assert "GRADIENT_ACCUMULATION_STEPS = 4" in joined01
+    assert "NUM_WORKERS = 0" in joined01
+    assert "LAZY_LOAD = True" in joined01
+    assert "OOM_RECOVERY = True" in joined01
     assert "evaluate_rapidocr_vs_custom_crnn" in joined01
     assert "export_crnn_to_onnx" in joined01
 

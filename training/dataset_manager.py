@@ -223,7 +223,12 @@ class DatasetManager:
 
 
 class TextLineCTCDataset(Dataset):
-    """PyTorch Dataset yielding normalized grayscale text-line tensors and CTC target indices."""
+    """Memory-lean, lazy-loading PyTorch Dataset yielding grayscale text-line tensors and CTC targets.
+
+    Images are NEVER preloaded into system RAM; each sample is read and decoded on demand in
+    `__getitem__`, and only minimal `(image_path, text)` references are retained in memory so
+    machines with constrained RAM (<1 GB available) train safely without paging or OOM.
+    """
 
     def __init__(
         self,
@@ -235,6 +240,7 @@ class TextLineCTCDataset(Dataset):
         augment: bool = False,
         dataset_root: str | Path | None = None,
         max_samples: int | None = None,
+        lazy_load: bool = True,
     ) -> None:
         self.manifest_path = Path(manifest_jsonl)
         self.dataset_root = Path(dataset_root) if dataset_root is not None else self.manifest_path.parent.parent
@@ -242,15 +248,19 @@ class TextLineCTCDataset(Dataset):
         self.img_height = img_height
         self.max_width = max_width
         self.augment = augment
-        self.samples: list[dict[str, Any]] = []
+        self.lazy_load = lazy_load
+        # Keep only compact (image_path, text) dicts — strips heavy boxes/fields/provenance metadata from RAM
+        self.samples: list[dict[str, str]] = []
         with self.manifest_path.open("r", encoding="utf-8") as fh:
             for line in fh:
                 line = line.strip()
                 if not line:
                     continue
                 row = json.loads(line)
-                if row.get("text") and row.get("image_path"):
-                    self.samples.append(row)
+                txt = row.get("text")
+                img_p = row.get("image_path")
+                if txt and img_p:
+                    self.samples.append({"image_path": str(img_p), "text": str(txt)})
                     if max_samples is not None and len(self.samples) >= max_samples:
                         break
 

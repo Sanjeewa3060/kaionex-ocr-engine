@@ -1,9 +1,22 @@
-"""Training pipeline for custom MultilingualCRNN + CTC recognition (Tamil, Sinhala, English, Financial Numerical)."""
+"""Training pipeline for custom MultilingualCRNN + CTC recognition (Tamil, Sinhala, English, Financial Numerical).
+
+Engineered for constrained-RAM / laptop-GPU environments (e.g., 8 GB RAM + RTX 3050 4 GB VRAM):
+- Lazy image loading (zero images preloaded into host RAM).
+- Configurable micro-batch size + gradient accumulation (`batch_size=4`, `gradient_accumulation_steps=4`).
+- `num_workers=0` and automatic `pin_memory=False` when available system RAM < 2.0 GB.
+- Mixed-precision (`torch.amp.autocast("cuda")`) forward pass with FP32 `CTCLoss` and automatic
+  FP32 fallback if AMP produces consecutive non-finite losses.
+- Live RAM & VRAM telemetry persisted to `training_status.json` and `training_history.json` for
+  KAIONEX OCR Studio monitoring.
+- Automatic OOM recovery: clears CUDA cache + Python GC, saves `last_crnn.pt`, halves `batch_size`
+  (down to 1 while doubling `gradient_accumulation_steps`), and retries cleanly.
+"""
 
 from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+import gc
 import json
 from pathlib import Path
 import random
@@ -21,6 +34,11 @@ from models.handwritten.vocab import MultilingualVocab, normalize_unicode_text
 from training.config import CRNNTrainingConfig
 from training.dataset_manager import TextLineCTCDataset, ctc_collate_fn
 
+try:
+    import psutil
+except ImportError:  # pragma: no cover
+    psutil = None  # type: ignore[assignment]
+
 
 def set_deterministic_seed(seed: int) -> None:
     random.seed(seed)
@@ -34,18 +52,46 @@ def _exact_text_match(reference: str, hypothesis: str) -> bool:
     return normalize_unicode_text(reference).strip() == normalize_unicode_text(hypothesis).strip()
 
 
+def sample_memory_telemetry(use_cuda: bool) -> dict[str, float]:
+    """Capture live system RAM and GPU VRAM telemetry without blocking."""
+    snap: dict[str, float] = {
+        "ram_available_gb": 0.0,
+        "ram_used_percent": 0.0,
+        "vram_allocated_mb": 0.0,
+        "vram_peak_mb": 0.0,
+        "vram_free_gb": 0.0,
+    }
+    if psutil is not None:
+        vm = psutil.virtual_memory()
+        snap["ram_available_gb"] = round(vm.available / (1024**3), 2)
+        snap["ram_used_percent"] = round(float(vm.percent), 1)
+    if use_cuda and torch.cuda.is_available():
+        snap["vram_allocated_mb"] = round(torch.cuda.memory_allocated(0) / (1024 * 1024), 1)
+        snap["vram_peak_mb"] = round(torch.cuda.max_memory_allocated(0) / (1024 * 1024), 1)
+        try:
+            free_b, _ = torch.cuda.mem_get_info(0)
+            snap["vram_free_gb"] = round(free_b / (1024**3), 2)
+        except RuntimeError:
+            pass
+    return snap
+
+
+def _is_oom_error(exc: BaseException) -> bool:
+    if isinstance(exc, MemoryError):
+        return True
+    if hasattr(torch.cuda, "OutOfMemoryError") and isinstance(exc, torch.cuda.OutOfMemoryError):
+        return True
+    msg = str(exc).lower()
+    return "out of memory" in msg or "cuda error: out of memory" in msg or "not enough memory" in msg
+
+
 def train_crnn(
     config: CRNNTrainingConfig,
     *,
     epoch_callback: Callable[[dict[str, Any]], None] | None = None,
     batch_progress: bool = False,
 ) -> dict[str, Any]:
-    """Train MultilingualCRNN with PyTorch CTCLoss on custom annotated text-line manifests.
-
-    Persists live `training_status.json`, `training_history.json`, `best_crnn.pt`, `last_crnn.pt`,
-    and `training_summary.json` inside `config.output_dir` so both Jupyter notebooks and
-    KAIONEX OCR Studio can inspect real training progress without fabricating metrics.
-    """
+    """Train MultilingualCRNN with PyTorch CTCLoss, gradient accumulation, memory telemetry, and OOM recovery."""
     set_deterministic_seed(config.seed)
     if config.cpu_threads is not None and config.cpu_threads > 0:
         torch.set_num_threads(int(config.cpu_threads))
@@ -56,6 +102,12 @@ def train_crnn(
     use_cuda = device.type == "cuda"
     use_amp = bool(config.use_amp and use_cuda)
     gpu_name = torch.cuda.get_device_name(0) if use_cuda else None
+    pre_mem = sample_memory_telemetry(use_cuda)
+
+    # Avoid page-locked pinned host RAM when available system RAM is below 2.0 GB
+    safe_pin_memory = bool(use_cuda and pre_mem["ram_available_gb"] >= 2.0)
+    cur_batch_size = max(1, int(config.batch_size))
+    cur_grad_accum = max(1, int(config.gradient_accumulation_steps))
 
     vocab = MultilingualVocab()
     train_ds = TextLineCTCDataset(
@@ -65,6 +117,8 @@ def train_crnn(
         max_width=config.max_width,
         augment=config.augment_train,
         dataset_root=config.dataset_root,
+        max_samples=config.max_train_samples,
+        lazy_load=config.lazy_load,
     )
     val_ds = TextLineCTCDataset(
         config.val_manifest,
@@ -73,26 +127,32 @@ def train_crnn(
         max_width=config.max_width,
         augment=False,
         dataset_root=config.dataset_root,
+        max_samples=config.max_val_samples,
+        lazy_load=config.lazy_load,
     )
 
     coverage = vocab.verify_coverage([s["text"] for s in train_ds.samples + val_ds.samples])
 
-    train_loader = DataLoader(
-        train_ds,
-        batch_size=config.batch_size,
-        shuffle=True,
-        num_workers=config.num_workers,
-        pin_memory=use_cuda,
-        collate_fn=ctc_collate_fn,
-    )
-    val_loader = DataLoader(
-        val_ds,
-        batch_size=config.batch_size,
-        shuffle=False,
-        num_workers=config.num_workers,
-        pin_memory=use_cuda,
-        collate_fn=ctc_collate_fn,
-    )
+    def _make_loaders(bs: int) -> tuple[DataLoader, DataLoader]:
+        tl = DataLoader(
+            train_ds,
+            batch_size=bs,
+            shuffle=True,
+            num_workers=config.num_workers,
+            pin_memory=safe_pin_memory,
+            collate_fn=ctc_collate_fn,
+        )
+        vl = DataLoader(
+            val_ds,
+            batch_size=bs,
+            shuffle=False,
+            num_workers=config.num_workers,
+            pin_memory=safe_pin_memory,
+            collate_fn=ctc_collate_fn,
+        )
+        return tl, vl
+
+    train_loader, val_loader = _make_loaders(cur_batch_size)
 
     model = MultilingualCRNN(
         num_classes=len(vocab),
@@ -121,6 +181,8 @@ def train_crnn(
     epochs_without_improvement = 0
     stopped_early = False
     resumed_from: str | None = None
+    oom_recoveries = 0
+    amp_fallback_triggered = False
     history: list[dict[str, Any]] = []
 
     resume_candidate = config.resume_from_checkpoint or (
@@ -143,8 +205,31 @@ def train_crnn(
     run_started_at = datetime.now(timezone.utc).isoformat()
     t_run_start = time.monotonic()
 
+    def _save_last_checkpoint(epoch_num: int, v_cer: float, v_wer: float, v_exact: float) -> None:
+        torch.save(
+            {
+                "version": config.model_version,
+                "epoch": epoch_num,
+                "val_cer": v_cer,
+                "best_val_cer": best_val_cer,
+                "val_wer": v_wer,
+                "val_exact_match": v_exact,
+                "best_val_exact_match": best_val_exact_match,
+                "epochs_without_improvement": epochs_without_improvement,
+                "history": history,
+                "vocab_tokens": vocab.tokens,
+                "hidden_size": config.hidden_size,
+                "img_height": config.img_height,
+                "model_state_dict": model.state_dict(),
+                "optimizer_state_dict": optimizer.state_dict(),
+                "scheduler_state_dict": scheduler.state_dict(),
+            },
+            last_ckpt_path,
+        )
+
     def _write_live_status(state: str, cur_epoch: int, err: str | None = None) -> None:
         elapsed = round(time.monotonic() - t_run_start, 2)
+        mem = sample_memory_telemetry(use_cuda)
         payload = {
             "model_version": config.model_version,
             "status": state,
@@ -153,14 +238,22 @@ def train_crnn(
             "device": str(device),
             "gpu_name": gpu_name,
             "use_amp": use_amp,
+            "amp_fallback_triggered": amp_fallback_triggered,
+            "lazy_load": config.lazy_load,
+            "pin_memory": safe_pin_memory,
+            "num_workers": config.num_workers,
             "train_samples": len(train_ds),
             "val_samples": len(val_ds),
-            "batch_size": config.batch_size,
+            "batch_size": cur_batch_size,
+            "gradient_accumulation_steps": cur_grad_accum,
+            "effective_batch_size": cur_batch_size * cur_grad_accum,
+            "oom_recoveries": oom_recoveries,
             "current_epoch": cur_epoch,
             "total_epochs": config.epochs,
             "progress_percent": round((cur_epoch / max(1, config.epochs)) * 100.0, 1),
             "best_val_cer": round(best_val_cer, 5) if best_val_cer != float("inf") else None,
             "best_val_exact_match": round(best_val_exact_match, 4),
+            "memory": mem,
             "elapsed_seconds": elapsed,
             "started_at": run_started_at,
             "updated_at": datetime.now(timezone.utc).isoformat(),
@@ -179,46 +272,94 @@ def train_crnn(
             tqdm_cls = None
 
     try:
-        for epoch in range(start_epoch, config.epochs + 1):
+        epoch = start_epoch
+        while epoch <= config.epochs:
             t_ep = time.monotonic()
+            if use_cuda:
+                torch.cuda.reset_peak_memory_stats(0)
             model.train()
             running_loss = 0.0
             batches = 0
+            non_finite_streak = 0
+            optimizer.zero_grad(set_to_none=True)
 
-            loader_iter: Any = train_loader
-            if tqdm_cls is not None:
-                loader_iter = tqdm_cls(train_loader, desc=f"Epoch {epoch}/{config.epochs} [train]", leave=False)
+            try:
+                total_batches = len(train_loader)
+                loader_iter: Any = train_loader
+                if tqdm_cls is not None:
+                    loader_iter = tqdm_cls(
+                        train_loader,
+                        desc=f"Epoch {epoch}/{config.epochs} [bs={cur_batch_size}x{cur_grad_accum}]",
+                        leave=False,
+                    )
 
-            for images, targets, input_lengths, target_lengths, _ in loader_iter:
-                images = images.to(device, non_blocking=use_cuda)
-                targets = targets.to(device, non_blocking=use_cuda)
-                optimizer.zero_grad(set_to_none=True)
+                for step_idx, (images, targets, input_lengths, target_lengths, _) in enumerate(loader_iter, start=1):
+                    images = images.to(device, non_blocking=safe_pin_memory)
+                    targets = targets.to(device, non_blocking=safe_pin_memory)
 
-                if use_amp and scaler is not None:
-                    with torch.amp.autocast("cuda"):
-                        log_probs = model(images)  # (T, B, C)
-                    seq_len = log_probs.size(0)
-                    clamped_lengths = torch.clamp(input_lengths, max=seq_len)
-                    # CTCLoss runs in FP32 for numerical stability
-                    loss = criterion(log_probs.float(), targets, clamped_lengths, target_lengths)
-                    scaler.scale(loss).backward()
-                    scaler.unscale_(optimizer)
-                    torch.nn.utils.clip_grad_norm_(model.parameters(), config.grad_clip_norm)
-                    scaler.step(optimizer)
-                    scaler.update()
-                else:
-                    log_probs = model(images)
-                    seq_len = log_probs.size(0)
-                    clamped_lengths = torch.clamp(input_lengths, max=seq_len)
-                    loss = criterion(log_probs, targets, clamped_lengths, target_lengths)
-                    loss.backward()
-                    torch.nn.utils.clip_grad_norm_(model.parameters(), config.grad_clip_norm)
-                    optimizer.step()
+                    if use_amp and scaler is not None:
+                        with torch.amp.autocast("cuda"):
+                            log_probs = model(images)  # (T, B, C)
+                        seq_len = log_probs.size(0)
+                        clamped_lengths = torch.clamp(input_lengths, max=seq_len)
+                        # CTCLoss strictly in FP32 for numerical stability
+                        raw_loss = criterion(log_probs.float(), targets, clamped_lengths, target_lengths)
+                        loss_val = float(raw_loss.item())
+                        if not np.isfinite(loss_val):
+                            non_finite_streak += 1
+                            optimizer.zero_grad(set_to_none=True)
+                            if non_finite_streak >= 3:
+                                use_amp = False
+                                amp_fallback_triggered = True
+                            continue
+                        non_finite_streak = 0
+                        scaled_loss = raw_loss / float(cur_grad_accum)
+                        scaler.scale(scaled_loss).backward()
 
-                loss_val = float(loss.item())
-                if np.isfinite(loss_val):
+                        if step_idx % cur_grad_accum == 0 or step_idx == total_batches:
+                            scaler.unscale_(optimizer)
+                            torch.nn.utils.clip_grad_norm_(model.parameters(), config.grad_clip_norm)
+                            scaler.step(optimizer)
+                            scaler.update()
+                            optimizer.zero_grad(set_to_none=True)
+                    else:
+                        log_probs = model(images)
+                        seq_len = log_probs.size(0)
+                        clamped_lengths = torch.clamp(input_lengths, max=seq_len)
+                        raw_loss = criterion(log_probs.float(), targets, clamped_lengths, target_lengths)
+                        loss_val = float(raw_loss.item())
+                        if not np.isfinite(loss_val):
+                            optimizer.zero_grad(set_to_none=True)
+                            continue
+                        (raw_loss / float(cur_grad_accum)).backward()
+
+                        if step_idx % cur_grad_accum == 0 or step_idx == total_batches:
+                            torch.nn.utils.clip_grad_norm_(model.parameters(), config.grad_clip_norm)
+                            optimizer.step()
+                            optimizer.zero_grad(set_to_none=True)
+
                     running_loss += loss_val
                     batches += 1
+
+                    # Release intermediate batch references eagerly on low-RAM hosts
+                    del images, targets, log_probs, raw_loss
+                    if use_cuda and step_idx % 50 == 0:
+                        torch.cuda.empty_cache()
+
+            except Exception as exc:
+                if config.oom_recovery and _is_oom_error(exc) and cur_batch_size > 1:
+                    oom_recoveries += 1
+                    optimizer.zero_grad(set_to_none=True)
+                    gc.collect()
+                    if use_cuda:
+                        torch.cuda.empty_cache()
+                    cur_batch_size = max(1, cur_batch_size // 2)
+                    cur_grad_accum = min(32, cur_grad_accum * 2)
+                    train_loader, val_loader = _make_loaders(cur_batch_size)
+                    _save_last_checkpoint(max(0, epoch - 1), best_val_cer, 1.0, best_val_exact_match)
+                    _write_live_status("running", max(0, epoch - 1), err=f"OOM recovered -> bs={cur_batch_size}, accum={cur_grad_accum}")
+                    continue
+                raise
 
             scheduler.step()
             avg_train_loss = running_loss / max(1, batches)
@@ -231,8 +372,8 @@ def train_crnn(
             val_refs: list[str] = []
             with torch.no_grad():
                 for images, targets, input_lengths, target_lengths, texts in val_loader:
-                    images = images.to(device, non_blocking=use_cuda)
-                    targets = targets.to(device, non_blocking=use_cuda)
+                    images = images.to(device, non_blocking=safe_pin_memory)
+                    targets = targets.to(device, non_blocking=safe_pin_memory)
                     if use_amp:
                         with torch.amp.autocast("cuda"):
                             log_probs = model(images)
@@ -248,6 +389,7 @@ def train_crnn(
                     for seq in pred_ids:
                         val_preds.append(vocab.decode_ctc_greedy(seq))
                     val_refs.extend(texts)
+                    del images, targets, log_probs
 
             avg_val_loss = val_loss_sum / max(1, val_batches)
             val_cer = float(np.mean([character_error_rate(r, p) for r, p in zip(val_refs, val_preds)])) if val_refs else 1.0
@@ -258,7 +400,7 @@ def train_crnn(
                 else 0.0
             )
             ep_sec = round(time.monotonic() - t_ep, 2)
-            vram_mb = round(torch.cuda.max_memory_allocated(0) / (1024 * 1024), 1) if use_cuda else 0.0
+            ep_mem = sample_memory_telemetry(use_cuda)
 
             ep_metrics: dict[str, Any] = {
                 "epoch": epoch,
@@ -269,7 +411,12 @@ def train_crnn(
                 "val_exact_match": round(val_exact, 4),
                 "lr": round(float(optimizer.param_groups[0]["lr"]), 7),
                 "epoch_seconds": ep_sec,
-                "peak_vram_mb": vram_mb,
+                "peak_vram_mb": ep_mem["vram_peak_mb"],
+                "vram_free_gb": ep_mem["vram_free_gb"],
+                "ram_available_gb": ep_mem["ram_available_gb"],
+                "ram_used_percent": ep_mem["ram_used_percent"],
+                "batch_size": cur_batch_size,
+                "gradient_accumulation_steps": cur_grad_accum,
             }
             history.append(ep_metrics)
             history_path.write_text(json.dumps(history, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -297,43 +444,25 @@ def train_crnn(
             else:
                 epochs_without_improvement += 1
 
-            # Always save recoverable `last_crnn.pt` checkpoint for interrupted training recovery
-            torch.save(
-                {
-                    "version": config.model_version,
-                    "epoch": epoch,
-                    "val_cer": val_cer,
-                    "best_val_cer": best_val_cer,
-                    "val_wer": val_wer,
-                    "val_exact_match": val_exact,
-                    "best_val_exact_match": best_val_exact_match,
-                    "epochs_without_improvement": epochs_without_improvement,
-                    "history": history,
-                    "vocab_tokens": vocab.tokens,
-                    "hidden_size": config.hidden_size,
-                    "img_height": config.img_height,
-                    "model_state_dict": model.state_dict(),
-                    "optimizer_state_dict": optimizer.state_dict(),
-                    "scheduler_state_dict": scheduler.state_dict(),
-                },
-                last_ckpt_path,
-            )
-
+            _save_last_checkpoint(epoch, val_cer, val_wer, val_exact)
             _write_live_status("running", epoch)
             if epoch_callback is not None:
                 epoch_callback(ep_metrics)
 
+            gc.collect()
             if use_cuda:
                 torch.cuda.empty_cache()
 
             if epochs_without_improvement >= config.early_stopping_patience:
                 stopped_early = True
                 break
+            epoch += 1
     except Exception as exc:
         _write_live_status("failed", len(history), err=str(exc))
         raise
 
     total_duration = round(time.monotonic() - t_run_start, 2)
+    post_mem = sample_memory_telemetry(use_cuda)
     _write_live_status("completed", len(history))
 
     summary = {
@@ -343,6 +472,14 @@ def train_crnn(
         "device": str(device),
         "gpu_name": gpu_name,
         "use_amp": use_amp,
+        "amp_fallback_triggered": amp_fallback_triggered,
+        "lazy_load": config.lazy_load,
+        "pin_memory": safe_pin_memory,
+        "num_workers": config.num_workers,
+        "batch_size": cur_batch_size,
+        "gradient_accumulation_steps": cur_grad_accum,
+        "effective_batch_size": cur_batch_size * cur_grad_accum,
+        "oom_recoveries": oom_recoveries,
         "train_samples": len(train_ds),
         "val_samples": len(val_ds),
         "vocab_size": len(vocab),
@@ -356,6 +493,8 @@ def train_crnn(
         "stopped_early": stopped_early,
         "epochs_completed": len(history),
         "duration_seconds": total_duration,
+        "memory_before": pre_mem,
+        "memory_after": post_mem,
         "history": history,
     }
     (config.output_dir / "training_summary.json").write_text(
@@ -371,8 +510,12 @@ def main() -> None:
     parser.add_argument("--val-manifest", type=Path, required=True)
     parser.add_argument("--dataset-root", type=Path, default=None)
     parser.add_argument("--output-dir", type=Path, default=Path("checkpoints/crnn_handwriting"))
-    parser.add_argument("--epochs", type=int, default=30)
-    parser.add_argument("--batch-size", type=int, default=16)
+    parser.add_argument("--model-version", default="crnn-ctc-ta-si-en-v0.4.0-exp")
+    parser.add_argument("--epochs", type=int, default=3)
+    parser.add_argument("--batch-size", type=int, default=4)
+    parser.add_argument("--grad-accum", type=int, default=4)
+    parser.add_argument("--max-train-samples", type=int, default=None)
+    parser.add_argument("--max-val-samples", type=int, default=None)
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--resume-from", type=Path, default=None, help="Path to last_crnn.pt to resume interrupted training")
     args = parser.parse_args()
@@ -382,8 +525,12 @@ def main() -> None:
         val_manifest=args.val_manifest,
         dataset_root=args.dataset_root,
         output_dir=args.output_dir,
+        model_version=args.model_version,
         epochs=args.epochs,
         batch_size=args.batch_size,
+        gradient_accumulation_steps=args.grad_accum,
+        max_train_samples=args.max_train_samples,
+        max_val_samples=args.max_val_samples,
         learning_rate=args.lr,
         resume_from_checkpoint=args.resume_from,
     )
