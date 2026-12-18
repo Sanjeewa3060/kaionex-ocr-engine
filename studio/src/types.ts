@@ -487,6 +487,23 @@ export interface TrainingDashboardResponse {
     smoke_test?: Record<string, any> | null;
     final_report?: Record<string, any> | null;
   } | null;
+  english_preparation?: {
+    status: string;
+    full_training_started: boolean;
+    auto_deploy_blocked: boolean;
+    notebook_path: string;
+    dataset_audit?: {
+      total_samples: number;
+      split_counts: Record<string, number>;
+      synthetic_printed_english: number;
+      real_public_cord_lines: number;
+      handwritten_english_total: number;
+      zero_leakage_verified: boolean;
+      vocab_coverage_ratio: number;
+    } | null;
+    smoke_test?: Record<string, any> | null;
+    final_report?: Record<string, any> | null;
+  } | null;
 }
 
 export type RealWorldSplit = 'diagnostic_60' | 'independent_eval_200';

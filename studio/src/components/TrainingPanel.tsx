@@ -570,6 +570,120 @@ export const TrainingPanel: React.FC<Props> = ({ api }) => {
         </div>
       )}
 
+      {/* Dedicated Printed English OCR v0.4.4 Preparation & Separate Synthetic/Real CORD v2 Card */}
+      {dashboard?.english_preparation && (
+        <div className="studio-card space-y-4 border-emerald-500/35 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-bold">Printed English OCR v0.4.4 — Synthetic + Real CC-BY-4.0 CORD v2</h2>
+                <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-500">
+                  {dashboard.english_preparation.status} • Auto-Deploy Blocked
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Notebook: <code className="font-mono">{dashboard.english_preparation.notebook_path}</code> • Synthetic Sri Lankan lines &amp; Real CC-BY-4.0 CORD v2 receipt lines evaluated separately
+              </p>
+            </div>
+            {dashboard.training_runs.some((r) => r.run_name === '04_english_ocr') && (
+              <button
+                type="button"
+                onClick={() => setSelectedRunName('04_english_ocr')}
+                className="studio-btn-secondary text-xs"
+              >
+                View English Curves
+              </button>
+            )}
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-3">
+            {dashboard.english_preparation.dataset_audit && (
+              <div className="rounded-xl border border-slate-200 p-3.5 text-xs space-y-1.5 dark:border-slate-800 dark:bg-kaionex-charcoal/60">
+                <div className="font-bold text-kaionex-green">1. Audited English Lines (0 Leakage)</div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Synthetic Printed Lines:</span>
+                  <strong className="font-mono">
+                    {dashboard.english_preparation.dataset_audit.synthetic_printed_english.toLocaleString()}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Real CC-BY-4.0 CORD v2 Lines:</span>
+                  <strong className="font-mono text-sky-400">
+                    {dashboard.english_preparation.dataset_audit.real_public_cord_lines.toLocaleString()}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Genuine Handwritten:</span>
+                  <strong className="font-mono text-amber-500">
+                    {dashboard.english_preparation.dataset_audit.handwritten_english_total} (Separated)
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Vocab / Leakage:</span>
+                  <strong className="font-mono text-kaionex-green">
+                    {(dashboard.english_preparation.dataset_audit.vocab_coverage_ratio * 100).toFixed(1)}% •{' '}
+                    {dashboard.english_preparation.dataset_audit.zero_leakage_verified ? '0 Leakage' : 'Check'}
+                  </strong>
+                </div>
+              </div>
+            )}
+
+            {dashboard.english_preparation.final_report?.synthetic_head_to_head_150 && (
+              <div className="rounded-xl border border-slate-200 p-3.5 text-xs space-y-1.5 dark:border-slate-800 dark:bg-kaionex-charcoal/60">
+                <div className="font-bold text-kaionex-green">2. Synthetic Held-Out (150 RapidOCR vs ONNX)</div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Custom ONNX CER / Exact:</span>
+                  <strong className="font-mono text-kaionex-green">
+                    {fmtPct(dashboard.english_preparation.final_report.synthetic_head_to_head_150.custom_crnn_onnx?.mean_cer)} /{' '}
+                    {fmtPct(dashboard.english_preparation.final_report.synthetic_head_to_head_150.custom_crnn_onnx?.exact_string_accuracy)}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">RapidOCR CER / Exact:</span>
+                  <strong className="font-mono text-sky-400">
+                    {fmtPct(dashboard.english_preparation.final_report.synthetic_head_to_head_150.rapidocr_baseline?.mean_cer)} /{' '}
+                    {fmtPct(dashboard.english_preparation.final_report.synthetic_head_to_head_150.rapidocr_baseline?.exact_string_accuracy)}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">ONNX Latency / Parity:</span>
+                  <strong className="font-mono">
+                    {dashboard.english_preparation.final_report.synthetic_head_to_head_150.custom_crnn_onnx?.mean_latency_ms ?? '—'} ms •{' '}
+                    {fmtPct(dashboard.english_preparation.final_report.synthetic_head_to_head_150.pytorch_vs_onnx_exact_agreement)}
+                  </strong>
+                </div>
+              </div>
+            )}
+
+            {dashboard.english_preparation.final_report?.real_cord_v2_head_to_head_150 && (
+              <div className="rounded-xl border border-slate-200 p-3.5 text-xs space-y-1.5 dark:border-slate-800 dark:bg-kaionex-charcoal/60">
+                <div className="font-bold text-sky-400">3. Real CC-BY-4.0 CORD v2 (150 Unseen Lines)</div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Custom ONNX CER / Exact:</span>
+                  <strong className="font-mono">
+                    {fmtPct(dashboard.english_preparation.final_report.real_cord_v2_head_to_head_150.custom_crnn_onnx?.mean_cer)} /{' '}
+                    {fmtPct(dashboard.english_preparation.final_report.real_cord_v2_head_to_head_150.custom_crnn_onnx?.exact_string_accuracy)}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">RapidOCR CER / Exact:</span>
+                  <strong className="font-mono">
+                    {fmtPct(dashboard.english_preparation.final_report.real_cord_v2_head_to_head_150.rapidocr_baseline?.mean_cer)} /{' '}
+                    {fmtPct(dashboard.english_preparation.final_report.real_cord_v2_head_to_head_150.rapidocr_baseline?.exact_string_accuracy)}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Custom ONNX Exact Num:</span>
+                  <strong className="font-mono">
+                    {fmtPct(dashboard.english_preparation.final_report.real_cord_v2_head_to_head_150.custom_crnn_onnx?.exact_numerical_accuracy)}
+                  </strong>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Live Training Progress & Loss Charts */}
       <div className="studio-card space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">

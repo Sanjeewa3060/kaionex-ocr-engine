@@ -2,6 +2,13 @@
 
 All notable changes to **KAIONEX OCR Engine** are documented in this file.
 
+## [0.4.4-dev] — 2026-12-18 (branch `feature/local-training-v0.4.0`)
+
+### Added
+- **Printed English Dataset Preparation (Synthetic + CC-BY-4.0 CORD v2 Real Receipt Lines) & 30-Sample Visual Audit (`scripts/prepare_and_audit_english_v044.py`, `docs/ENGLISH_DATASET_INSPECTION_V044.md`)**: Extracted and audited `6,992` commercially permitted Printed English lines (`5,000` synthetic Sri Lankan English + `1,992` real photographed `naver-clova-ix/cord-v2` CC-BY-4.0 receipt line crops across `200` receipts with NAVER CLOVA attribution preserved), deduplicated `20` upstream cross-split CORD duplicates to enforce `0` group & `0` SHA-256 leakage (`240` unique groups), verified `100.0%` NFC & vocab coverage, and visually verified 30 random samples (`english_30_samples_visual_grid.png`). Kept Genuine Handwritten English (`0`) strictly separated and excluded `IAM`, `FUNSD`, and `ICDAR SROIE`.
+- **Printed English CRNN + CTC Smoke Test, 10-Epoch RTX 3050 Training, ONNX Parity & Separate Synthetic/Real RapidOCR Evaluations (`scripts/run_english_v044_pipeline.py`, `EVALUATION_REPORT.md`)**: Passed 150-sample 2-epoch GPU smoke test (`8.0s`, `269.0 MB` VRAM, `0` OOMs) and completed 10 epochs (`3,780` train / `808` val, `batch_size=4`, `grad_accum=4`, `num_workers=0`, `lazy_load=True`, AMP + FP32 CTC, cosine `1e-3 -> 1e-5`, `0` OOMs, peak VRAM `269.9 MB`). Best val = Epoch 10 (`val_cer 3.46%`, `val_wer 12.31%`, `val_exact 83.79%`). Exported `crnn-ctc-english-v0.4.4-exp.onnx` (`onnx_verified: true`, `max_abs_diff = 1.7e-05`, `100.0%` PyTorch/ONNX agreement on all `2,404` held-out test lines). Separate held-out results: (1) Full Synthetic (`1,375` lines): `0.013%` CER / `99.64%` exact / `100.0%` exact numerical (`21.50 ms`); 150-sample RapidOCR comparison: `0.05%` CER (`22.0 ms`, `56.5×` faster) vs RapidOCR `1.42%` CER (`1,243.95 ms`); (2) Full Real CC-BY-4.0 CORD v2 (`1,029` unseen lines): `16.74%` CER / `36.54%` exact / `60.94%` exact numerical (`13.30 ms`); 150-sample real CORD v2 RapidOCR comparison: Custom ONNX `18.67%` CER / `54.70%` exact numerical (`15.82 ms`, `77.4×` faster) vs RapidOCR `48.07%` CER / `35.90%` exact numerical (`1,224.48 ms`).
+- **OCR Studio Printed English Dashboard & Regression Tests (`app/services/training_dashboard.py`, `studio/src/components/TrainingPanel.tsx`, `tests/test_v044_english_ocr.py`)**: Integrated live `english_preparation` synthetic & real CORD v2 metrics into Model Training Dashboard; preserved Numerical, Tamil, and Sinhala checkpoints untouched; deployment remains disabled (`experimental_not_deployed`).
+
 ## [0.4.3-dev] — 2026-12-18 (branch `feature/local-training-v0.4.0`)
 
 ### Added

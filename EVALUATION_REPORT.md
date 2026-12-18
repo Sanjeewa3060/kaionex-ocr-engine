@@ -185,3 +185,37 @@
 
 - **ONNX Numerical Parity**: `onnx_verified = True`, `max_abs_diff = 1e-05`, **`100.00%` exact prediction agreement (`1,250 / 1,250`)**, **`100.6×` faster on CPU** than RapidOCR.
 - **Critical Domain-Gap Blocker**: High CER (`91.70%`) on unseen real scanned legal pages confirms the model is specialized to synthetic Sinhala financial lines (`0.007%` CER) and requires real photographed Sri Lankan Sinhala receipts plus line-cropped real Sinhala text (`pathnirvana/sinhala-pali-ocr-lines`, CC-BY-4.0) before production consideration.
+
+---
+
+## 9. v0.4.4 Local GPU Experiment — Printed English CRNN + CTC (`2026-12-18`)
+
+**Environment**: Local Conda `kaionex-ocr` (`Python 3.11.18`, `torch 2.7.1+cu118`, **NVIDIA GeForce RTX 3050 Laptop GPU 4 GB VRAM**, `onnxruntime 1.32.0`, `rapidocr-onnxruntime 1.4.4`)  
+**Dataset**: `6,992` commercially permitted Printed English lines across `240` writer/receipt-disjoint groups (`0` cross-split group overlap, `0` cross-split SHA-256 overlap after deduplicating 20 upstream CORD duplicates, `100.0%` NFC & vocab coverage):
+- **KAIONEX Synthetic Printed English Financial Lines**: `3,000` train / `625` val / `1,375` isolated held-out test (`5,000` total).
+- **Real Public CC-BY-4.0 `naver-clova-ix/cord-v2` Cropped Receipt Lines**: `780` train (`80` receipts) / `183` val (`20` receipts) / `1,029` isolated held-out test (`100` unseen official test receipts; `1,992` total).
+- **Genuine Handwritten English**: `0` samples in this printed track (strictly separated; `IAM`, `FUNSD`, `ICDAR SROIE` excluded).
+
+**Training Config**: Passed 150-sample 2-epoch GPU smoke test (`8.0 s`, peak VRAM `269.0 MB`, `0` OOMs, recovery verified). Full run: `10` epochs (`3,780` train / `808` val), `batch_size=4`, `grad_accum=4`, `num_workers=0`, `lazy_load=True`, `max_width=512`, CUDA AMP + FP32 `CTCLoss`, `CosineAnnealingLR` (`1e-3 -> 1e-5`), validation early stopping (`patience=4`), **`0` OOMs**, peak VRAM **`269.9 MB`**. Best validation = **Epoch 10** (`val_loss = 0.1295`, `val_cer = 3.46%`, `val_wer = 12.31%`, `val_exact = 83.79%`, `empty = 0.0%`).  
+**Deployment Gate**: `experimental_not_deployed` (`auto_deploy_blocked = True`).
+
+### 9.1 Separate Synthetic Printed English Held-Out Test (`test_synthetic.jsonl`)
+
+| Evaluation Set | Model | Samples | Mean CER | Digit CER | Mean WER | Exact String | Exact Numerical | ONNX Parity | Latency |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Full Synthetic Test | Custom English ONNX (CPU) | 1,375 | **`0.013%`** | **`0.00%`** | **`0.07%`** | **`99.64%`** | **`100.00%`** (1,372) | **`100.00%`** | **`21.50 ms`** |
+| 150-Sample Head-to-Head | Pretrained RapidOCR (PP-OCRv4) | 150 | `1.42%` | `0.45%` | `7.27%` | `76.67%` | `94.63%` (149) | — | `1,243.95 ms` |
+| 150-Sample Head-to-Head | Custom English CRNN (PyTorch) | 150 | **`0.05%`** | **`0.00%`** | **`0.27%`** | **`98.67%`** | **`100.00%`** (149) | — | `101.74 ms` |
+| 150-Sample Head-to-Head | Custom English CRNN (ONNX CPU) | 150 | **`0.05%`** | **`0.00%`** | **`0.27%`** | **`98.67%`** | **`100.00%`** (149) | **`100.00%`** | **`22.00 ms`** |
+
+### 9.2 Separate Real-World CC-BY-4.0 CORD v2 Photographed Receipt Lines Held-Out Test (`test_real_cord_v2.jsonl`)
+
+| Evaluation Set | Model | Samples | Mean CER | Digit CER | Mean WER | Exact String | Exact Numerical | ONNX Parity | Latency |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Full Real CORD v2 Test | Custom English ONNX (CPU) | 1,029 | **`16.74%`** | **`16.64%`** | **`50.22%`** | **`36.54%`** | **`60.94%`** (791) | **`100.00%`** | **`13.30 ms`** |
+| 150-Sample Head-to-Head | Pretrained RapidOCR (PP-OCRv4) | 150 | `48.07%` | `38.09%` | `87.94%` | `21.33%` | `35.90%` (117) | — | `1,224.48 ms` |
+| 150-Sample Head-to-Head | Custom English CRNN (PyTorch) | 150 | **`18.67%`** | **`16.88%`** | **`56.53%`** | **`28.67%`** | **`54.70%`** (117) | — | `68.50 ms` |
+| 150-Sample Head-to-Head | Custom English CRNN (ONNX CPU) | 150 | **`18.67%`** | **`16.88%`** | **`56.53%`** | **`28.67%`** | **`54.70%`** (117) | **`100.00%`** | **`15.82 ms`** |
+
+- **ONNX Numerical Parity**: `onnx_verified = True`, `max_abs_diff = 1.7e-05`, **`100.00%` exact agreement across all `2,404` held-out test lines (`1,375` synthetic + `1,029` real CORD v2)**; **`77.4×` faster on CPU** than RapidOCR on real receipts.
+- **Honest Blockers Before Production**: Real-world photographed receipt accuracy (`16.74%` CER, `60.94%` exact numerical) already outperforms RapidOCR (`48.07%` CER, `35.90%` exact numerical) on cropped thermal receipt lines, but still falls short of production financial accuracy targets (`<3%` CER / `>95%` exact numerical). Expanding real training receipts from `80` (`780` lines) to the full `800`-receipt CORD v2 CC-BY-4.0 train split (`~8,000+` real lines) plus Sri Lankan supermarket receipts & SLTB bus tickets is needed before deployment.

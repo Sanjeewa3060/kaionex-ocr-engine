@@ -325,6 +325,46 @@ def collect_training_dashboard(
             "final_report": sinhala_final if isinstance(sinhala_final, dict) else None,
         }
 
+    # 6. Dedicated Printed English OCR Preparation, Training & Separate Synthetic/Real CORD v2 Telemetry (v0.4.4)
+    en_meta_dir = checkpoints_root / "04_english_ocr"
+    en_smoke_dir = checkpoints_root / "04_english_ocr_smoke"
+    en_audit = _safe_json(en_meta_dir / "english_dataset_audit_v044.json")
+    en_smoke = _safe_json(en_smoke_dir / "smoke_report_v044.json")
+    en_final = _safe_json(en_meta_dir / "final_v044_english_report.json")
+    en_status = _safe_json(en_meta_dir / "training_status.json")
+
+    english_preparation: dict[str, Any] | None = None
+    if isinstance(en_audit, dict) or isinstance(en_smoke, dict) or isinstance(en_final, dict):
+        english_preparation = {
+            "status": (
+                "completed"
+                if isinstance(en_final, dict)
+                else str(en_status.get("status", "running"))
+                if isinstance(en_status, dict)
+                else "smoke_tested"
+                if isinstance(en_smoke, dict)
+                else "dataset_audited"
+            ),
+            "full_training_started": isinstance(en_status, dict) or isinstance(en_final, dict),
+            "auto_deploy_blocked": True,
+            "notebook_path": "notebooks/local/04_english_ocr_training.ipynb",
+            "dataset_audit": (
+                {
+                    "total_samples": en_audit.get("total_samples", 0),
+                    "split_counts": en_audit.get("split_counts", {}),
+                    "synthetic_printed_english": en_audit.get("separation", {}).get("synthetic_printed_english", 0),
+                    "real_public_cord_lines": en_audit.get("separation", {}).get("real_public_cord_lines", 0),
+                    "handwritten_english_total": en_audit.get("separation", {}).get("handwritten_english_total", 0),
+                    "zero_leakage_verified": en_audit.get("leakage_audit", {}).get("zero_leakage_verified", False),
+                    "vocab_coverage_ratio": en_audit.get("unicode_audit", {}).get("vocab_coverage_ratio", 0.0),
+                }
+                if isinstance(en_audit, dict)
+                else None
+            ),
+            "smoke_test": en_smoke if isinstance(en_smoke, dict) else None,
+            "final_report": en_final if isinstance(en_final, dict) else None,
+        }
+
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "experimental_policy": {
@@ -346,4 +386,5 @@ def collect_training_dashboard(
         "local_notebooks": local_notebooks,
         "tamil_preparation": tamil_preparation,
         "sinhala_preparation": sinhala_preparation,
+        "english_preparation": english_preparation,
     }
