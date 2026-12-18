@@ -504,9 +504,15 @@ export interface TrainingDashboardResponse {
     smoke_test?: Record<string, any> | null;
     final_report?: Record<string, any> | null;
   } | null;
+  english_v050?: {
+    status: string;
+    auto_deploy_blocked: boolean;
+    datasets_audit?: Record<string, any> | null;
+    final_report?: Record<string, any> | null;
+  } | null;
 }
 
-export type RealWorldSplit = 'diagnostic_60' | 'independent_eval_200';
+export type RealWorldSplit = 'diagnostic_60' | 'independent_eval_200' | 'sl_receipts_and_tickets';
 
 export interface NumericalEngineEvaluation {
   ground_truth: string;

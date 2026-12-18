@@ -365,6 +365,26 @@ def collect_training_dashboard(
             "final_report": en_final if isinstance(en_final, dict) else None,
         }
 
+    # 7. v0.5.0 Real-World Accuracy Improvement 3-Way Comparison Telemetry (v0.5.0 vs v0.4.4 vs RapidOCR)
+    v050_dir = checkpoints_root / "05_english_v050"
+    v050_final = _safe_json(v050_dir / "final_v050_english_report.json")
+    v050_audit = _safe_json(v050_dir / "v050_datasets_audit.json")
+    v050_status = _safe_json(v050_dir / "training_status.json")
+    english_v050: dict[str, Any] | None = None
+    if isinstance(v050_final, dict) or isinstance(v050_audit, dict) or isinstance(v050_status, dict):
+        english_v050 = {
+            "status": (
+                "completed"
+                if isinstance(v050_final, dict)
+                else str(v050_status.get("status", "running"))
+                if isinstance(v050_status, dict)
+                else "datasets_prepared"
+            ),
+            "auto_deploy_blocked": True,
+            "datasets_audit": v050_audit if isinstance(v050_audit, dict) else None,
+            "final_report": v050_final if isinstance(v050_final, dict) else None,
+        }
+
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "experimental_policy": {
@@ -387,4 +407,5 @@ def collect_training_dashboard(
         "tamil_preparation": tamil_preparation,
         "sinhala_preparation": sinhala_preparation,
         "english_preparation": english_preparation,
+        "english_v050": english_v050,
     }

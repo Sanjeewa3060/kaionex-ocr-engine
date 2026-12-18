@@ -684,6 +684,111 @@ export const TrainingPanel: React.FC<Props> = ({ api }) => {
         </div>
       )}
 
+      {/* v0.5.0 Real-World OCR Improvement — 3-Way Comparison Card (v0.5.0 vs v0.4.4 vs RapidOCR) */}
+      {dashboard?.english_v050 && (
+        <div className="studio-card space-y-4 border-kaionex-green/50 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-bold">v0.5.0 Real-World Accuracy Improvement — 3-Way Benchmark (v0.5.0 vs v0.4.4 vs RapidOCR)</h2>
+                <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-500">
+                  {dashboard.english_v050.status} • Auto-Deploy Blocked
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Warm-started from v0.4.4 on full 800-receipt CC-BY-4.0 CORD v2 train split + 9 mobile-camera receipt augmentations; evaluated on identical isolated held-out test sets.
+              </p>
+            </div>
+            {dashboard.training_runs.some((r) => r.run_name === '05_english_v050') && (
+              <button
+                type="button"
+                onClick={() => setSelectedRunName('05_english_v050')}
+                className="studio-btn-secondary text-xs"
+              >
+                View v0.5.0 Curves
+              </button>
+            )}
+          </div>
+
+          {dashboard.english_v050.final_report?.three_way_real_cord_v2_150 && (
+            <div className="grid gap-3 md:grid-cols-3">
+              <div className="rounded-xl border border-slate-200 p-3.5 text-xs space-y-1.5 dark:border-slate-800 dark:bg-kaionex-charcoal/60">
+                <div className="font-bold text-kaionex-green">1. Real CORD v2 (150 Identical Lines)</div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">v0.5.0 ONNX CER / Exact Num:</span>
+                  <strong className="font-mono text-kaionex-green">
+                    {fmtPct(dashboard.english_v050.final_report.three_way_real_cord_v2_150.v0_5_0_onnx?.mean_cer)} /{' '}
+                    {fmtPct(dashboard.english_v050.final_report.three_way_real_cord_v2_150.v0_5_0_onnx?.exact_numerical_accuracy)}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">v0.4.4 ONNX CER / Exact Num:</span>
+                  <strong className="font-mono text-sky-400">
+                    {fmtPct(dashboard.english_v050.final_report.three_way_real_cord_v2_150.v0_4_4_onnx?.mean_cer)} /{' '}
+                    {fmtPct(dashboard.english_v050.final_report.three_way_real_cord_v2_150.v0_4_4_onnx?.exact_numerical_accuracy)}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">RapidOCR CER / Exact Num:</span>
+                  <strong className="font-mono text-rose-400">
+                    {fmtPct(dashboard.english_v050.final_report.three_way_real_cord_v2_150.rapidocr?.mean_cer)} /{' '}
+                    {fmtPct(dashboard.english_v050.final_report.three_way_real_cord_v2_150.rapidocr?.exact_numerical_accuracy)}
+                  </strong>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 p-3.5 text-xs space-y-1.5 dark:border-slate-800 dark:bg-kaionex-charcoal/60">
+                <div className="font-bold text-sky-400">2. Full Real CORD v2 Test (1,029 Lines)</div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">v0.5.0 CER / WER:</span>
+                  <strong className="font-mono text-kaionex-green">
+                    {fmtPct(dashboard.english_v050.final_report.three_way_real_cord_v2_full_1029?.v0_5_0_full?.onnx_mean_cer)} /{' '}
+                    {fmtPct(dashboard.english_v050.final_report.three_way_real_cord_v2_full_1029?.v0_5_0_full?.onnx_mean_wer)}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">v0.5.0 Exact Str / Exact Num:</span>
+                  <strong className="font-mono">
+                    {fmtPct(dashboard.english_v050.final_report.three_way_real_cord_v2_full_1029?.v0_5_0_full?.onnx_exact_accuracy)} /{' '}
+                    {fmtPct(dashboard.english_v050.final_report.three_way_real_cord_v2_full_1029?.v0_5_0_full?.onnx_exact_numerical_accuracy)}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">ONNX Parity / CPU Latency:</span>
+                  <strong className="font-mono">
+                    {fmtPct(dashboard.english_v050.final_report.three_way_real_cord_v2_full_1029?.v0_5_0_full?.pytorch_vs_onnx_exact_agreement)} •{' '}
+                    {dashboard.english_v050.final_report.three_way_real_cord_v2_full_1029?.v0_5_0_full?.onnx_mean_latency_ms ?? '—'} ms
+                  </strong>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 p-3.5 text-xs space-y-1.5 dark:border-slate-800 dark:bg-kaionex-charcoal/60">
+                <div className="font-bold text-kaionex-green">3. Full Synthetic Test (1,375 Lines)</div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">v0.5.0 CER / Exact Str:</span>
+                  <strong className="font-mono text-kaionex-green">
+                    {fmtPct(dashboard.english_v050.final_report.three_way_synthetic_full_1375?.v0_5_0_full?.onnx_mean_cer)} /{' '}
+                    {fmtPct(dashboard.english_v050.final_report.three_way_synthetic_full_1375?.v0_5_0_full?.onnx_exact_accuracy)}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">v0.5.0 Exact Numerical:</span>
+                  <strong className="font-mono">
+                    {fmtPct(dashboard.english_v050.final_report.three_way_synthetic_full_1375?.v0_5_0_full?.onnx_exact_numerical_accuracy)}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">800-Receipt Expansion:</span>
+                  <strong className="font-mono">
+                    {dashboard.english_v050.datasets_audit?.cord_v2_800_expansion?.cord_train800_lines?.toLocaleString() ?? '—'} real train lines
+                  </strong>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Live Training Progress & Loss Charts */}
       <div className="studio-card space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">

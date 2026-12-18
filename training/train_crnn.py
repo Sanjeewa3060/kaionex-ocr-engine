@@ -259,6 +259,12 @@ def train_crnn(
         epochs_without_improvement = int(ckpt.get("epochs_without_improvement", 0))
         history = list(ckpt.get("history", []))
         resumed_from = str(resume_candidate)
+    elif config.init_weights_from and Path(config.init_weights_from).is_file():
+        # Warm-start model weights ONLY (fresh epoch 1..N fine-tuning without mutating source checkpoint)
+        init_ckpt = torch.load(config.init_weights_from, map_location=device, weights_only=False)
+        model.load_state_dict(init_ckpt["model_state_dict"])
+        scheduler_resume_mode = f"warm_start_weights({Path(config.init_weights_from).name})"
+        resumed_from = str(config.init_weights_from)
 
     run_started_at = datetime.now(timezone.utc).isoformat()
     t_run_start = time.monotonic()

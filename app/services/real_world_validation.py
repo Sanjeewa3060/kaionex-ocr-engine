@@ -36,7 +36,7 @@ from evaluation.numerical_metrics import evaluate_numerical_prediction
 from models.handwritten.vocab import MultilingualVocab, normalize_unicode_text
 from models.printed.onnx_engine import RapidOCROnnxEngine
 
-RealWorldSplit = Literal["diagnostic_60", "independent_eval_200"]
+RealWorldSplit = Literal["diagnostic_60", "independent_eval_200", "sl_receipts_and_tickets"]
 
 SPLIT_TARGETS: dict[str, dict[str, Any]] = {
     "diagnostic_60": {
@@ -50,6 +50,12 @@ SPLIT_TARGETS: dict[str, dict[str, Any]] = {
         "target_samples": 200,
         "target_writers": 15,
         "purpose": "Strict writer-disjoint holdout (15+ writers, 200+ samples) reserved exclusively for final release sign-off.",
+    },
+    "sl_receipts_and_tickets": {
+        "label": "Sri Lankan Receipts & Bus Tickets (v0.5.0)",
+        "target_samples": 100,
+        "target_writers": 10,
+        "purpose": "Consented real Sri Lankan supermarket receipts, restaurant bills, SLTB/private bus & railway tickets (10+ merchants/routes).",
     },
 }
 
@@ -171,6 +177,8 @@ class RealWorldValidationService:
         consent_source: str = "authorized_internal",
         actor_user_id: str = "staff",
         notes: str = "",
+        document_category: str = "handwritten_amount",
+        language: str = "en",
         crop_x: float | None = None,
         crop_y: float | None = None,
         crop_w: float | None = None,
@@ -285,8 +293,10 @@ class RealWorldValidationService:
             "consent_granted": True,
             "consent_source": consent_source,
             "recorded_by": actor_user_id,
-            "data_origin": "genuine_handwriting",
-            "is_genuine_handwriting": True,
+            "document_category": document_category,
+            "language": language,
+            "data_origin": "real_printed_document" if dataset_split == "sl_receipts_and_tickets" else "genuine_handwriting",
+            "is_genuine_handwriting": dataset_split != "sl_receipts_and_tickets",
             "source_filename": Path(filename or "upload.png").name,
             "image_path": str(img_path),
             "supabase_storage_path": supabase_storage_path,

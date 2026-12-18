@@ -38,6 +38,7 @@ class CRNNTrainingConfig:
     max_train_samples: int | None = None
     max_val_samples: int | None = None
     oom_recovery: bool = True
+    init_weights_from: Path | None = None
     resume_from_checkpoint: Path | None = None
     auto_resume: bool = True
 

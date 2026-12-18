@@ -242,6 +242,8 @@ export const RealWorldValidationPanel: React.FC<Props> = ({ api }) => {
   const [groundTruth, setGroundTruth] = useState('');
   const [writerId, setWriterId] = useState('rw_writer_001');
   const [datasetSplit, setDatasetSplit] = useState<RealWorldSplit>('diagnostic_60');
+  const [documentCategory, setDocumentCategory] = useState('handwritten_amount');
+  const [language, setLanguage] = useState('en');
   const [consentSource, setConsentSource] = useState<'authorized_internal' | 'user_consented'>('authorized_internal');
   const [consentGranted, setConsentGranted] = useState(false);
   const [notes, setNotes] = useState('');
@@ -388,6 +390,8 @@ export const RealWorldValidationPanel: React.FC<Props> = ({ api }) => {
       fd.append('ground_truth', groundTruth.trim());
       fd.append('anonymous_writer_id', writerId.trim());
       fd.append('dataset_split', datasetSplit);
+      fd.append('document_category', documentCategory);
+      fd.append('language', language);
       fd.append('consent_granted', 'true');
       fd.append('consent_source', consentSource);
       fd.append('notes', notes.trim());
@@ -436,6 +440,7 @@ export const RealWorldValidationPanel: React.FC<Props> = ({ api }) => {
 
   const diag = summary?.split_progress?.diagnostic_60;
   const indep = summary?.split_progress?.independent_eval_200;
+  const slDocs = summary?.split_progress?.sl_receipts_and_tickets;
   const syn = summary?.synthetic_875_error_analysis;
 
   return (
@@ -479,7 +484,7 @@ export const RealWorldValidationPanel: React.FC<Props> = ({ api }) => {
       )}
 
       {/* Dataset Progress & Anti-Leakage Cards */}
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {/* Diagnostic 60 */}
         <div className="studio-card p-4 space-y-3">
           <div className="flex items-center justify-between">
@@ -529,6 +534,32 @@ export const RealWorldValidationPanel: React.FC<Props> = ({ api }) => {
           </div>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
             Strictly writer-disjoint holdout (15+ new writers, e.g. <code>rw_eval_001</code>..<code>015</code>) never used for tuning.
+          </p>
+        </div>
+
+        {/* Sri Lankan Receipts & Bus Tickets (v0.5.0) */}
+        <div className="studio-card p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">Partition 3: sl_receipts_and_tickets</span>
+            <span className="font-mono text-xs text-slate-500">
+              {slDocs ? `${slDocs.recorded_samples}/${slDocs.target_samples}+` : '0/100+'}
+            </span>
+          </div>
+          <div className="text-sm font-semibold">{slDocs?.label || 'Sri Lankan Receipts & Bus Tickets (v0.5.0)'}</div>
+          <div className="space-y-1.5 text-xs">
+            <div className="flex justify-between text-slate-500">
+              <span>Samples ({slDocs?.sample_progress_percent ?? 0}%)</span>
+              <span>Merchants/Routes: {slDocs?.unique_writers ?? 0} / {slDocs?.target_writers ?? 10}+</span>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+              <div
+                className="h-full bg-emerald-500 transition-all"
+                style={{ width: `${slDocs?.sample_progress_percent ?? 0}%` }}
+              />
+            </div>
+          </div>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            Consented Sri Lankan supermarket receipts, restaurant bills, SLTB/private bus &amp; railway tickets (e.g. <code>sl_merchant_001</code>).
           </p>
         </div>
 
@@ -687,28 +718,64 @@ export const RealWorldValidationPanel: React.FC<Props> = ({ api }) => {
                   onChange={(e) => {
                     const nextSplit = e.target.value as RealWorldSplit;
                     setDatasetSplit(nextSplit);
-                    if (nextSplit === 'independent_eval_200' && writerId.startsWith('rw_writer_')) {
+                    if (nextSplit === 'independent_eval_200' && (writerId.startsWith('rw_writer_') || writerId.startsWith('sl_merchant_'))) {
                       setWriterId('rw_eval_001');
-                    } else if (nextSplit === 'diagnostic_60' && writerId.startsWith('rw_eval_')) {
+                    } else if (nextSplit === 'diagnostic_60' && (writerId.startsWith('rw_eval_') || writerId.startsWith('sl_merchant_'))) {
                       setWriterId('rw_writer_001');
+                    } else if (nextSplit === 'sl_receipts_and_tickets') {
+                      if (writerId.startsWith('rw_')) setWriterId('sl_merchant_001');
+                      if (documentCategory === 'handwritten_amount') setDocumentCategory('supermarket_receipt');
                     }
                   }}
                   className="studio-input w-full text-xs"
                 >
                   <option value="diagnostic_60">Diagnostic 60 (6+ writers)</option>
                   <option value="independent_eval_200">Independent Eval 200+ (15+ writers)</option>
+                  <option value="sl_receipts_and_tickets">Sri Lankan Receipts &amp; Bus Tickets (v0.5.0)</option>
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold">Anonymous Writer ID *</label>
+                <label className="mb-1 block text-xs font-semibold">Anonymous Writer / Merchant ID *</label>
                 <input
                   type="text"
                   value={writerId}
                   onChange={(e) => setWriterId(e.target.value)}
-                  placeholder="rw_writer_001"
+                  placeholder="rw_writer_001 or sl_merchant_001"
                   className="studio-input w-full font-mono text-xs"
                   required
                 />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold">Document Type</label>
+                <select
+                  value={documentCategory}
+                  onChange={(e) => setDocumentCategory(e.target.value)}
+                  className="studio-input w-full text-xs"
+                >
+                  <option value="handwritten_amount">Handwritten Financial Amount</option>
+                  <option value="supermarket_receipt">Sri Lankan Supermarket Receipt</option>
+                  <option value="sltb_bus_ticket">SLTB Thermal Bus Ticket</option>
+                  <option value="private_bus_ticket">Private Bus Ticket</option>
+                  <option value="railway_ticket">Sri Lanka Railways Ticket</option>
+                  <option value="restaurant_bill">Restaurant / Shop Bill</option>
+                  <option value="utility_bill">Utility Bill (CEB / Water / SLT)</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold">Primary Language</label>
+                <select
+                  value={language}
+                  onChange={(e) => setLanguage(e.target.value)}
+                  className="studio-input w-full text-xs"
+                >
+                  <option value="en">English (en)</option>
+                  <option value="ta">Tamil (ta)</option>
+                  <option value="si">Sinhala (si)</option>
+                  <option value="mixed">Multilingual (en/ta/si)</option>
+                </select>
               </div>
             </div>
 
@@ -813,6 +880,7 @@ export const RealWorldValidationPanel: React.FC<Props> = ({ api }) => {
               <option value="all">All Real Splits</option>
               <option value="diagnostic_60">Diagnostic 60 Only</option>
               <option value="independent_eval_200">Independent Eval 200+ Only</option>
+              <option value="sl_receipts_and_tickets">SL Receipts &amp; Bus Tickets Only</option>
             </select>
           </div>
           {summary?.overall_real_metrics.custom_ocr && summary?.overall_real_metrics.rapidocr ? (

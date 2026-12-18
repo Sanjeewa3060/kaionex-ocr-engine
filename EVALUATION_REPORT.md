@@ -219,3 +219,38 @@
 
 - **ONNX Numerical Parity**: `onnx_verified = True`, `max_abs_diff = 1.7e-05`, **`100.00%` exact agreement across all `2,404` held-out test lines (`1,375` synthetic + `1,029` real CORD v2)**; **`77.4×` faster on CPU** than RapidOCR on real receipts.
 - **Honest Blockers Before Production**: Real-world photographed receipt accuracy (`16.74%` CER, `60.94%` exact numerical) already outperforms RapidOCR (`48.07%` CER, `35.90%` exact numerical) on cropped thermal receipt lines, but still falls short of production financial accuracy targets (`<3%` CER / `>95%` exact numerical). Expanding real training receipts from `80` (`780` lines) to the full `800`-receipt CORD v2 CC-BY-4.0 train split (`~8,000+` real lines) plus Sri Lankan supermarket receipts & SLTB bus tickets is needed before deployment.
+
+---
+
+## 10. v0.5.0 Real-World OCR Accuracy Improvement — English Receipt Fine-Tune (`2026-12-18`)
+
+**Environment**: Local Conda `kaionex-ocr` (`Python 3.11.18`, `torch 2.7.1+cu118`, **NVIDIA GeForce RTX 3050 Laptop GPU 4 GB VRAM**, `onnxruntime 1.32.0`, `rapidocr-onnxruntime 1.4.4`)  
+**Initialization**: Warm-started read-only from frozen `checkpoints/local/04_english_ocr/best_crnn.pt` (all 4 prior checkpoints preserved untouched; all v0.5.0 artifacts isolated in `checkpoints/local/05_english_v050/`).  
+**Expanded Dataset (`0` Cross-Split Group or SHA-256 Leakage)**:
+- **Train (`11,659` lines)**: **`8,659`** real photographed CC-BY-4.0 `naver-clova-ix/cord-v2` receipt lines across all **`800`** official train receipts (**`11.1×`** expansion over v0.4.4's `780` real lines) + `3,000` Sri Lankan synthetic English financial lines.
+- **Validation (`808` lines)**: `183` real CORD v2 + `625` synthetic (used exclusively for checkpoint selection & early stopping).
+- **Isolated Held-Out Test Splits (Identical to v0.4.4)**: `test_real_cord_v2` (`1,029` real lines from `100` official test receipts) and `test_synthetic` (`1,375` synthetic Sri Lankan lines).
+
+**Training & Realistic Augmentations**: `15` epochs (`batch_size=4`, `grad_accum=4`, `num_workers=0`, `lazy_load=True`, AMP + FP32 `CTCLoss`, cosine `4e-4 -> 1e-5`, patience `5`, **`0` OOMs**, peak VRAM **`292.5 MB`**) with all 9 v0.5.0 realistic mobile-capture augmentations (`training/augmentations.py`: thermal fading, directional shadows, 4-point perspective distortion, motion/defocus camera blur, paper folds, ±3° rotation, low lighting, JPEG compression, sensor/salt-and-pepper noise). Best validation = **Epoch 15** (`val_loss = 0.0133`, `val_cer = 0.33%`, `val_wer = 1.67%`, `val_exact = 96.91%`).  
+**Deployment Gate**: `experimental_not_deployed` (`auto_deploy_blocked = True`).
+
+### 10.1 Identical 3-Way Comparison — Real Photographed CC-BY-4.0 CORD v2 Test (`150` Identical Lines)
+
+| Model | Samples | Mean CER | Digit CER | Mean WER | Exact String | Exact Numerical (`117`) | Mean Latency |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Pretrained RapidOCR (PP-OCRv4)** | 150 | `48.07%` | `38.09%` | `87.94%` | `21.33%` | `35.90%` | `1,224.48 ms` |
+| **KAIONEX v0.4.4 ONNX (80 real rcpts)** | 150 | `18.67%` | `16.88%` | `56.53%` | `28.67%` | `54.70%` | `15.82 ms` |
+| **KAIONEX v0.5.0 PyTorch GPU** | 150 | **`3.89%`** | **`1.96%`** | **`14.68%`** | **`75.33%`** | **`88.03%`** | `13.72 ms` |
+| **KAIONEX v0.5.0 ONNX CPU** | 150 | **`3.89%`** | **`1.96%`** | **`14.68%`** | **`75.33%`** | **`88.03%`** | **`11.87 ms`** (**103.2× faster**) |
+
+### 10.2 Full Isolated Held-Out Test Sets — Separate Real vs. Synthetic Results
+
+| Held-Out Test Split | Model | Samples | Mean CER | Digit CER | Mean WER | Exact String | Exact Numerical | ONNX Parity | CPU Latency |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Real CORD v2 (`100` unseen rcpts)** | v0.4.4 ONNX | 1,029 | `16.74%` | `16.64%` | `50.22%` | `36.54%` | `60.94%` (791) | `100.00%` | `13.30 ms` |
+| **Real CORD v2 (`100` unseen rcpts)** | **v0.5.0 ONNX** | **1,029** | **`2.46%`** | **`1.71%`** | **`10.36%`** | **`83.77%`** | **`91.53%`** (791) | **`100.00%`** | **`13.58 ms`** |
+| **Synthetic SL Financial Lines** | v0.4.4 ONNX | 1,375 | `0.013%` | `0.00%` | `0.07%` | `99.64%` | `100.00%` (1,372) | `100.00%` | `21.50 ms` |
+| **Synthetic SL Financial Lines** | **v0.5.0 ONNX** | **1,375** | **`0.00%`** | **`0.00%`** | **`0.00%`** | **`100.00%`** | **`100.00%`** (1,372) | **`100.00%`** | **`20.34 ms`** |
+
+- **ONNX Numerical Parity**: `onnx_verified = True`, `max_abs_diff = 2.1e-05`, **`100.00%` exact agreement across all `2,404` held-out test lines (`1,029` real + `1,375` synthetic)**.
+- **Honest Gap to Target (`>95%` real numerical)**: Real photographed receipt exact numerical accuracy jumped **`+30.59` points** (`60.94%` → **`91.53%`**) and CER dropped **`6.8×`** (`16.74%` → **`2.46%`**), but sits `3.47` points below `95%` on CORD v2 (Indonesian `Rp`/dot-thousands receipts) and has not yet been tested on real Sri Lankan supermarket receipts or SLTB thermal bus tickets. Collecting consented Sri Lankan receipts & bus tickets via OCR Studio (`sl_receipts_and_tickets`) is the final gate before production promotion.
