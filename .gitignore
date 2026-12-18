@@ -74,6 +74,7 @@ datasets/uploads/
 !docs/assets/*.jpg
 
 # Runtime data & temp files
+.ipynb_checkpoints/
 tmp/
 temp/
 logs/
@@ -90,6 +91,9 @@ logs/
 .DS_Store
 Thumbs.db
 
-# Node / React Native client build artifacts
+# Node / React Native & OCR Studio build artifacts
 integrations/react-native/node_modules/
 integrations/react-native/dist/
+studio/node_modules/
+studio/dist/
+*.tsbuildinfo

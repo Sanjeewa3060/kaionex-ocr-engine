@@ -18,15 +18,29 @@ class CRNNTrainingConfig:
     max_width: int = 512
     hidden_size: int = 256
     dropout: float = 0.2
-    batch_size: int = 16
+    batch_size: int = 4
+    gradient_accumulation_steps: int = 4
     epochs: int = 30
     learning_rate: float = 1e-3
+    min_learning_rate: float = 1e-5
+    resume_learning_rate: float | None = None
     weight_decay: float = 1e-4
     grad_clip_norm: float = 5.0
+    early_stopping_patience: int = 8
     num_workers: int = 0
     seed: int = 42
     augment_train: bool = True
     device: str = "auto"
+    dataset_root: Path | None = None
+    cpu_threads: int | None = None
+    use_amp: bool = True
+    lazy_load: bool = True
+    max_train_samples: int | None = None
+    max_val_samples: int | None = None
+    oom_recovery: bool = True
+    init_weights_from: Path | None = None
+    resume_from_checkpoint: Path | None = None
+    auto_resume: bool = True
 
 
 @dataclass

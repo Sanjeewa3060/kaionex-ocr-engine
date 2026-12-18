@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kaionex-ocr-engine"
-version = "0.1.0"
+version = "0.2.1"
 description = "Independent multilingual financial document intelligence and OCR REST API for Sri Lanka (Tamil, Sinhala, English)"
 readme = "README.md"
 requires-python = ">=3.10"

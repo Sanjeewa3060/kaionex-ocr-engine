@@ -223,7 +223,12 @@ class DatasetManager:
 
 
 class TextLineCTCDataset(Dataset):
-    """PyTorch Dataset yielding normalized grayscale text-line tensors and CTC target indices."""
+    """Memory-lean, lazy-loading PyTorch Dataset yielding grayscale text-line tensors and CTC targets.
+
+    Images are NEVER preloaded into system RAM; each sample is read and decoded on demand in
+    `__getitem__`, and only minimal `(image_path, text)` references are retained in memory so
+    machines with constrained RAM (<1 GB available) train safely without paging or OOM.
+    """
 
     def __init__(
         self,
@@ -233,30 +238,53 @@ class TextLineCTCDataset(Dataset):
         img_height: int = 48,
         max_width: int = 512,
         augment: bool = False,
+        dataset_root: str | Path | None = None,
+        max_samples: int | None = None,
+        lazy_load: bool = True,
     ) -> None:
         self.manifest_path = Path(manifest_jsonl)
+        self.dataset_root = Path(dataset_root) if dataset_root is not None else self.manifest_path.parent.parent
         self.vocab = vocab
         self.img_height = img_height
         self.max_width = max_width
         self.augment = augment
-        self.samples: list[dict[str, Any]] = []
+        self.lazy_load = lazy_load
+        # Keep only compact (image_path, text) dicts — strips heavy boxes/fields/provenance metadata from RAM
+        self.samples: list[dict[str, str]] = []
         with self.manifest_path.open("r", encoding="utf-8") as fh:
             for line in fh:
                 line = line.strip()
                 if not line:
                     continue
                 row = json.loads(line)
-                if row.get("text") and row.get("image_path"):
-                    self.samples.append(row)
+                txt = row.get("text")
+                img_p = row.get("image_path")
+                if txt and img_p:
+                    self.samples.append({"image_path": str(img_p), "text": str(txt)})
+                    if max_samples is not None and len(self.samples) >= max_samples:
+                        break
+
+    def resolve_image_path(self, raw_path: str) -> Path:
+        p = Path(raw_path)
+        if p.is_file():
+            return p
+        candidate = self.dataset_root / p
+        if candidate.is_file():
+            return candidate
+        alt = self.manifest_path.parent / p
+        if alt.is_file():
+            return alt
+        return p
 
     def __len__(self) -> int:
         return len(self.samples)
 
     def __getitem__(self, idx: int) -> tuple[torch.Tensor, torch.Tensor, str]:
         row = self.samples[idx]
-        img = cv2.imread(row["image_path"], cv2.IMREAD_GRAYSCALE)
+        img_path = self.resolve_image_path(str(row["image_path"]))
+        img = cv2.imread(str(img_path), cv2.IMREAD_GRAYSCALE)
         if img is None:
-            raise FileNotFoundError(f"Training image missing: {row['image_path']}")
+            raise FileNotFoundError(f"Training image missing: {img_path}")
         if self.augment:
             img = apply_document_augmentations(img)
 
