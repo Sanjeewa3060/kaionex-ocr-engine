@@ -245,13 +245,23 @@ def collect_training_dashboard(
     tamil_rapid_val = _safe_json(tamil_meta_dir / "rapidocr_tamil_val_baseline.json")
     tamil_smoke_report = _safe_json(tamil_smoke_dir / "smoke_report_v042.json")
 
+    tamil_full_status = _safe_json(tamil_meta_dir / "training_status.json")
+    tamil_full_summary = _safe_json(tamil_meta_dir / "training_summary.json")
+    tamil_full_started = isinstance(tamil_full_status, dict) or isinstance(tamil_full_summary, dict)
+
     tamil_preparation: dict[str, Any] | None = None
     if isinstance(tamil_audit, dict) or isinstance(tamil_rapid_val, dict) or isinstance(tamil_smoke_report, dict):
         tamil_preparation = {
-            "status": "smoke_tested_awaiting_full_training_approval"
-            if isinstance(tamil_smoke_report, dict)
-            else "dataset_audited",
-            "full_training_started": False,
+            "status": (
+                str(tamil_full_status.get("status", "completed"))
+                if isinstance(tamil_full_status, dict)
+                else "completed"
+                if isinstance(tamil_full_summary, dict)
+                else "smoke_tested_awaiting_full_training_approval"
+                if isinstance(tamil_smoke_report, dict)
+                else "dataset_audited"
+            ),
+            "full_training_started": tamil_full_started,
             "auto_deploy_blocked": True,
             "notebook_path": "notebooks/local/02_tamil_ocr_training.ipynb",
             "dataset_audit": (

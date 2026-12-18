@@ -103,3 +103,47 @@
 - **PyTorch vs ONNX Parity**: `onnx_verified = True`, `max_abs_diff = 1e-05`, **`pytorch_vs_onnx_exact_agreement = 100.00%` (`875 / 875`)**.
 - **Inference Speedup**: Exported ONNX CRNN runs **`99.1×` faster on CPU** (`16.51 ms`) than RapidOCR (`1,635.46 ms`).
 - **Diagnostic Note on Epochs 6–9**: `val_exact_num` reached `99.84%` (`digit_cer = 0.00%`), while `val_cer` slightly regressed to `~2.0%` due to a spurious trailing `=` appended to `Date:` lines; early stopping on `val_cer` cleanly preserved Epoch 5 (`val_cer = 0.16%`) as `best_crnn.pt`.
+
+---
+
+## 7. v0.4.2 Local GPU Experiment — Printed Tamil CRNN + CTC (`2026-12-18`)
+
+**Environment**: Local Conda `kaionex-ocr` (`Python 3.11.18`, `torch 2.7.1+cu118`, **NVIDIA GeForce RTX 3050 Laptop GPU 4 GB VRAM**, `onnxruntime 1.32.0`, `rapidocr-onnxruntime 1.4.4`)  
+**Dataset**: `kaionex_v030_03_tamil_text_recognition.zip` (`7,285` train / `1,260` val / `1,505` isolated held-out test across `50` writer-disjoint groups; `0` group/SHA-256 leakage; `10,000` Uniscribe synthetic printed Tamil financial lines + `50` CC-BY-4.0 `mvbalaji/tamil-ocr-benchmark` public printed lines; **`0` genuine handwritten Tamil samples — kept strictly separate**)  
+**Training Config**: `batch_size = 4`, `gradient_accumulation_steps = 4` (effective `16`), `num_workers = 0`, `lazy_load = True`, `max_width = 1024`, `pin_memory = False`, CUDA AMP + FP32 `CTCLoss`, `CosineAnnealingLR` (`1e-3 -> 1e-5` across `10` epochs), validation CER early stopping (`patience = 4`), `auto_resume = True`, `0` OOM recoveries.  
+**Honesty & Deployment Gate**: Results below are real measurements on the isolated Printed Tamil held-out test split. The model remains **`experimental_not_deployed`** (`auto_deploy_blocked = True`) pending real-world Sri Lankan Tamil receipts, broader Tamil prose diversity, and genuine handwritten Tamil evaluation.
+
+### 7.1 Validation Progression (Epochs 1–10; Best = Epoch 10)
+
+| Epoch | Train Loss | Val Loss | Val CER | Val WER | Val Exact | CTC Blank % | Empty % | Peak VRAM | Free RAM |
+| :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | `2.9201` | `2.3921` | `89.30%` | `100.00%` | `0.00%` | `86.3%` | `0.0%` | `373.2 MB` | `0.70 GB` |
+| 2 | `1.7342` | `1.2322` | `47.68%` | `86.43%` | `0.00%` | `65.8%` | `0.0%` | `373.6 MB` | `0.82 GB` |
+| 3 | `0.5484` | `0.2592` | `7.67%` | `30.47%` | `13.17%` | `56.5%` | `0.0%` | `373.8 MB` | `1.02 GB` |
+| 4 | `0.1632` | `0.1374` | `4.50%` | `18.96%` | `26.75%` | `58.1%` | `0.0%` | `372.8 MB` | `0.86 GB` |
+| 5 | `0.1252` | `0.1214` | `3.21%` | `12.03%` | `50.40%` | `50.9%` | `0.0%` | `394.8 MB` | `1.05 GB` |
+| 6 | `0.0945` | `0.0826` | `2.16%` | `7.67%` | `67.38%` | `48.8%` | `0.0%` | `396.0 MB` | `0.97 GB` |
+| 7 | `0.0581` | `0.0498` | `0.75%` | `1.09%` | `97.86%` | `52.5%` | `0.0%` | `395.3 MB` | `0.81 GB` |
+| 8 | `0.0318` | `0.0405` | `0.73%` | `0.99%` | `98.25%` | `52.3%` | `0.0%` | `396.0 MB` | `1.18 GB` |
+| 9 | `0.0264` | `0.0375` | `0.73%` | `0.98%` | `98.33%` | `52.0%` | `0.0%` | `394.0 MB` | `0.99 GB` |
+| **10 (Best)** | **`0.0245`** | **`0.0364`** | **`0.71%`** | **`0.92%`** | **`98.57%`** | **`51.9%`** | **`0.0%`** | **`396.0 MB`** | **`0.76 GB`** |
+
+### 7.2 Full 1,505-Sample Isolated Held-Out Test Evaluation (`test.jsonl`)
+
+| Printed Tamil Subset | Samples | PyTorch CER | ONNX CER | ONNX WER | Exact String Acc | PyTorch/ONNX Agreement | ONNX CPU Latency |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Overall Printed Tamil** | **1,505** | **`0.31%`** | **`0.31%`** | **`0.44%`** | **`99.34%`** | **`100.00%`** | **`15.59 ms`** |
+| Synthetic Printed Tamil Financial Lines | 1,500 | `0.02%` | `0.02%` | `0.11%` | `99.67%` | `100.00%` | `15.55 ms` |
+| Out-of-Domain Public CC-BY-4.0 Wikipedia Tamil | 5 | `87.22%` | `87.22%` | `100.00%` | `0.00%` | `100.00%` | `28.58 ms` |
+| Genuine Handwritten Tamil | 0 | N/A | N/A | N/A | N/A | N/A | Separated |
+
+### 7.3 Identical 150-Sample Stratified Held-Out Test Comparison (All 5 Public CC-BY-4.0 + 145 Synthetic Financial Lines)
+
+| Model | Samples | Mean CER | Digit CER | Mean WER | Exact String | Exact Numerical | Mean Latency | Status |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| **Pretrained RapidOCR (PP-OCRv4)** | 150 | `51.26%` | `28.26%` | `58.61%` | `0.00%` | `40.00%` (145) | `1,991.01 ms` | Active baseline |
+| **Custom Tamil CRNN (PyTorch GPU)** | 150 | **`2.91%`** | **`0.00%`** | **`3.33%`** | **`96.67%`** | **`100.00%`** (145) | **`84.10 ms`** | `experimental_not_deployed` |
+| **Custom Tamil CRNN (ONNX CPU)** | 150 | **`2.91%`** | **`0.00%`** | **`3.33%`** | **`96.67%`** | **`100.00%`** (145) | **`18.73 ms`** | `experimental_not_deployed` |
+
+- **ONNX Numerical Parity**: `onnx_verified = True`, `max_abs_diff = 1e-05`, **`100.00%` exact prediction agreement (`1,505 / 1,505`)**, **`106.3×` faster on CPU** than RapidOCR.
+- **Honest Limitation**: On long out-of-domain CC-BY-4.0 Wikipedia prose lines (`5` test samples, only `35` in train), CER remains `87.22%`, confirming the model has specialized on Sri Lankan Tamil financial lines (`0.02%` CER) and still requires real photographed Sri Lankan Tamil bills/receipts plus broader Tamil vocabulary before production promotion.

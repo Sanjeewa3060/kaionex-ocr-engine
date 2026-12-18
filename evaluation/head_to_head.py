@@ -100,6 +100,7 @@ def evaluate_rapidocr_vs_custom_crnn(
     output_json: Path | None = None,
     progress_every: int = 0,
     rapidocr_cache_jsonl: Path | None = None,
+    max_width: int = 512,
 ) -> dict[str, Any]:
     """Evaluate pretrained RapidOCR and custom trained CRNN (+ optional ONNX) on identical held-out samples.
 
@@ -141,7 +142,7 @@ def evaluate_rapidocr_vs_custom_crnn(
 
     # Load custom PyTorch CRNN checkpoint
     dev_str = ("cuda" if torch.cuda.is_available() else "cpu") if device == "auto" else device
-    crnn = CRNNHandwritingRecognizer(checkpoint_path=checkpoint_path, device=dev_str)
+    crnn = CRNNHandwritingRecognizer(checkpoint_path=checkpoint_path, max_width=max_width, device=dev_str)
     if not crnn.is_trained_checkpoint:
         raise RuntimeError(f"Failed to load custom CRNN checkpoint: {checkpoint_path}")
 
@@ -208,7 +209,7 @@ def evaluate_rapidocr_vs_custom_crnn(
             o_txt_norm = ""
             if ort_session is not None:
                 t2 = time.perf_counter()
-                inp = _preprocess_for_crnn_onnx(img_bgr, img_height=crnn.img_height)
+                inp = _preprocess_for_crnn_onnx(img_bgr, img_height=crnn.img_height, max_width=crnn.max_width)
                 out_arr = ort_session.run(None, {"image": inp})[0]  # (T, 1, C)
                 pred_ids = out_arr.argmax(axis=-1)[:, 0].tolist()
                 o_txt_norm = normalize_unicode_text(crnn.vocab.decode_ctc_greedy(pred_ids))
