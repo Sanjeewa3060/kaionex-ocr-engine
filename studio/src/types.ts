@@ -469,6 +469,24 @@ export interface TrainingDashboardResponse {
     rapidocr_val_baseline?: Record<string, any> | null;
     smoke_test?: Record<string, any> | null;
   } | null;
+  sinhala_preparation?: {
+    status: string;
+    full_training_started: boolean;
+    auto_deploy_blocked: boolean;
+    notebook_path: string;
+    dataset_audit?: {
+      total_samples: number;
+      split_counts: Record<string, number>;
+      synthetic_printed_sinhala: number;
+      public_printed_sinhala: number;
+      handwritten_sinhala_total: number;
+      zero_leakage_verified: boolean;
+      synthetic_vocab_coverage_ratio: number;
+      zwj_count: number;
+    } | null;
+    smoke_test?: Record<string, any> | null;
+    final_report?: Record<string, any> | null;
+  } | null;
 }
 
 export type RealWorldSplit = 'diagnostic_60' | 'independent_eval_200';

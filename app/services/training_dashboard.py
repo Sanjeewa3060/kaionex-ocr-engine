@@ -284,6 +284,47 @@ def collect_training_dashboard(
             "smoke_test": tamil_smoke_report if isinstance(tamil_smoke_report, dict) else None,
         }
 
+    # 5. Dedicated Sinhala OCR Preparation, Training & Separate Synthetic/Public Telemetry (v0.4.3)
+    sinhala_meta_dir = checkpoints_root / "03_sinhala_ocr"
+    sinhala_smoke_dir = checkpoints_root / "03_sinhala_ocr_smoke"
+    sinhala_audit = _safe_json(sinhala_meta_dir / "sinhala_dataset_audit_v043.json")
+    sinhala_smoke = _safe_json(sinhala_smoke_dir / "smoke_report_v043.json")
+    sinhala_final = _safe_json(sinhala_meta_dir / "final_v043_sinhala_report.json")
+    sinhala_status = _safe_json(sinhala_meta_dir / "training_status.json")
+
+    sinhala_preparation: dict[str, Any] | None = None
+    if isinstance(sinhala_audit, dict) or isinstance(sinhala_smoke, dict) or isinstance(sinhala_final, dict):
+        sinhala_preparation = {
+            "status": (
+                "completed"
+                if isinstance(sinhala_final, dict)
+                else str(sinhala_status.get("status", "running"))
+                if isinstance(sinhala_status, dict)
+                else "smoke_tested"
+                if isinstance(sinhala_smoke, dict)
+                else "dataset_audited"
+            ),
+            "full_training_started": isinstance(sinhala_status, dict) or isinstance(sinhala_final, dict),
+            "auto_deploy_blocked": True,
+            "notebook_path": "notebooks/local/03_sinhala_ocr_training.ipynb",
+            "dataset_audit": (
+                {
+                    "total_samples": sinhala_audit.get("bundle_summary", {}).get("total_samples", 0),
+                    "split_counts": sinhala_audit.get("bundle_summary", {}).get("split_counts", {}),
+                    "synthetic_printed_sinhala": sinhala_audit.get("separation", {}).get("synthetic_printed_sinhala", 0),
+                    "public_printed_sinhala": sinhala_audit.get("separation", {}).get("public_printed_sinhala", 0),
+                    "handwritten_sinhala_total": sinhala_audit.get("separation", {}).get("handwritten_sinhala_total", 0),
+                    "zero_leakage_verified": sinhala_audit.get("leakage_audit", {}).get("zero_leakage_verified", False),
+                    "synthetic_vocab_coverage_ratio": sinhala_audit.get("unicode_audit", {}).get("synthetic_vocab_coverage_ratio", 0.0),
+                    "zwj_count": sinhala_audit.get("unicode_audit", {}).get("zwj_count", 0),
+                }
+                if isinstance(sinhala_audit, dict)
+                else None
+            ),
+            "smoke_test": sinhala_smoke if isinstance(sinhala_smoke, dict) else None,
+            "final_report": sinhala_final if isinstance(sinhala_final, dict) else None,
+        }
+
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "experimental_policy": {
@@ -304,4 +345,5 @@ def collect_training_dashboard(
         "model_version_history": model_version_history,
         "local_notebooks": local_notebooks,
         "tamil_preparation": tamil_preparation,
+        "sinhala_preparation": sinhala_preparation,
     }

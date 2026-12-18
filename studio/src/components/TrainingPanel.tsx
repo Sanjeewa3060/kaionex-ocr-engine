@@ -458,6 +458,118 @@ export const TrainingPanel: React.FC<Props> = ({ api }) => {
         </div>
       )}
 
+      {/* Dedicated Sinhala OCR v0.4.3 Preparation & Evaluation Card */}
+      {dashboard?.sinhala_preparation && (
+        <div className="studio-card space-y-4 border-sky-500/35 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-bold">Sinhala OCR v0.4.3 — Printed Sinhala CRNN + CTC</h2>
+                <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-500">
+                  {dashboard.sinhala_preparation.status} • Auto-Deploy Blocked
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Notebook: <code className="font-mono">{dashboard.sinhala_preparation.notebook_path}</code> • Synthetic Lines, Public Scanned Pages &amp; Handwritten Sinhala strictly separated
+              </p>
+            </div>
+            {dashboard.training_runs.some((r) => r.run_name === '03_sinhala_ocr') && (
+              <button
+                type="button"
+                onClick={() => setSelectedRunName('03_sinhala_ocr')}
+                className="studio-btn-secondary text-xs"
+              >
+                View Sinhala Curves
+              </button>
+            )}
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-3">
+            {dashboard.sinhala_preparation.dataset_audit && (
+              <div className="rounded-xl border border-slate-200 p-3.5 text-xs space-y-1.5 dark:border-slate-800 dark:bg-kaionex-charcoal/60">
+                <div className="font-bold text-kaionex-green">1. Audited Sinhala Dataset (0 Leakage)</div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Synthetic Printed Lines:</span>
+                  <strong className="font-mono">
+                    {dashboard.sinhala_preparation.dataset_audit.synthetic_printed_sinhala.toLocaleString()}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Public CC-BY-4.0 Pages:</span>
+                  <strong className="font-mono text-sky-400">
+                    {dashboard.sinhala_preparation.dataset_audit.public_printed_sinhala} (Eval Separate)
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Genuine Handwritten:</span>
+                  <strong className="font-mono text-amber-500">
+                    {dashboard.sinhala_preparation.dataset_audit.handwritten_sinhala_total} (Separated)
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">ZWJ Conjuncts / Line Vocab:</span>
+                  <strong className="font-mono text-kaionex-green">
+                    {dashboard.sinhala_preparation.dataset_audit.zwj_count.toLocaleString()} ZWJ •{' '}
+                    {(dashboard.sinhala_preparation.dataset_audit.synthetic_vocab_coverage_ratio * 100).toFixed(1)}%
+                  </strong>
+                </div>
+              </div>
+            )}
+
+            {dashboard.sinhala_preparation.final_report?.head_to_head_150_synthetic_lines && (
+              <div className="rounded-xl border border-slate-200 p-3.5 text-xs space-y-1.5 dark:border-slate-800 dark:bg-kaionex-charcoal/60">
+                <div className="font-bold text-kaionex-green">2. Synthetic Lines (150 RapidOCR vs ONNX)</div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Custom ONNX CER / Exact:</span>
+                  <strong className="font-mono text-kaionex-green">
+                    {fmtPct(dashboard.sinhala_preparation.final_report.head_to_head_150_synthetic_lines.custom_crnn_onnx?.mean_cer)} /{' '}
+                    {fmtPct(dashboard.sinhala_preparation.final_report.head_to_head_150_synthetic_lines.custom_crnn_onnx?.exact_string_accuracy)}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">RapidOCR CER / Exact:</span>
+                  <strong className="font-mono text-rose-400">
+                    {fmtPct(dashboard.sinhala_preparation.final_report.head_to_head_150_synthetic_lines.rapidocr_baseline?.mean_cer)} /{' '}
+                    {fmtPct(dashboard.sinhala_preparation.final_report.head_to_head_150_synthetic_lines.rapidocr_baseline?.exact_string_accuracy)}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">ONNX Latency / Parity:</span>
+                  <strong className="font-mono">
+                    {dashboard.sinhala_preparation.final_report.head_to_head_150_synthetic_lines.custom_crnn_onnx?.mean_latency_ms ?? '—'} ms •{' '}
+                    {fmtPct(dashboard.sinhala_preparation.final_report.head_to_head_150_synthetic_lines.pytorch_vs_onnx_exact_agreement)}
+                  </strong>
+                </div>
+              </div>
+            )}
+
+            {dashboard.sinhala_preparation.final_report?.real_public_pages_10 && (
+              <div className="rounded-xl border border-slate-200 p-3.5 text-xs space-y-1.5 dark:border-slate-800 dark:bg-kaionex-charcoal/60">
+                <div className="font-bold text-sky-400">3. Real Public CC-BY-4.0 Pages (Unseen)</div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Pages Evaluated:</span>
+                  <strong className="font-mono">
+                    {dashboard.sinhala_preparation.final_report.real_public_pages_10.sample_count}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Custom ONNX Page CER:</span>
+                  <strong className="font-mono">
+                    {fmtPct(dashboard.sinhala_preparation.final_report.real_public_pages_10.custom_sinhala_onnx_over_detected_lines?.mean_cer)}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">RapidOCR Page CER:</span>
+                  <strong className="font-mono">
+                    {fmtPct(dashboard.sinhala_preparation.final_report.real_public_pages_10.rapidocr_full_page?.mean_cer)}
+                  </strong>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Live Training Progress & Loss Charts */}
       <div className="studio-card space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">

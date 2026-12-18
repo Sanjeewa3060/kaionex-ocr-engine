@@ -2,6 +2,13 @@
 
 All notable changes to **KAIONEX OCR Engine** are documented in this file.
 
+## [0.4.3-dev] — 2026-12-18 (branch `feature/local-training-v0.4.0`)
+
+### Added
+- **Sinhala OCR Dataset Audit & 30-Sample Visual Inspection (`scripts/audit_sinhala_dataset_v043.py`, `docs/SINHALA_DATASET_INSPECTION_V043.md`)**: Audited all `10,025` commercial Sinhala bundle samples (`45` writer-disjoint groups, `0` group/SHA-256 leakage, `100%` Unicode NFC) and visually verified 30 random samples (`sinhala_30_samples_visual_grid.png`). Identified and separated single-line Uniscribe synthetic printed Sinhala (`10,000` lines: `100%` vocab coverage, `1,036` ZWJ conjuncts, `0` CTC violations) from `25` full-page A4 CC-BY-4.0 `sinhala_lk_acts` scanned legal pages (`1,052–2,326` chars/page) and from Genuine Handwritten Sinhala (`0` commercial samples).
+- **Printed Sinhala CRNN + CTC Smoke Test, 10-Epoch RTX 3050 Training, ONNX Parity & Separate Evaluations (`scripts/run_sinhala_v043_pipeline.py`, `EVALUATION_REPORT.md`)**: Passed 150-sample 2-epoch GPU smoke test (`10.31s`, `264.1 MB` VRAM, `0` OOMs, checkpoint recovery verified) and completed 10 epochs (`6,250` train / `2,500` val, `batch_size=4`, `grad_accum=4`, `num_workers=0`, `lazy_load=True`, AMP + FP32 CTC, cosine `1e-3 -> 1e-5`, `0` OOMs, peak VRAM `263.1 MB`). Best validation at Epoch 9 (`val_cer 0.37%`, `val_wer 1.60%`, `val_exact 92.44%`). Exported `crnn-ctc-sinhala-v0.4.3-exp.onnx` (`onnx_verified: true`, `max_abs_diff = 1e-05`, `100.0%` PyTorch/ONNX agreement on all `1,250` synthetic test lines: `0.007%` CER / `0.04%` WER / `99.84%` exact / `99.92%` exact numerical at `10.48 ms` CPU). Identical 150-sample RapidOCR vs Custom Sinhala ONNX comparison: `0.03%` CER / `99.33%` exact (`22.94 ms`, **100.6× faster**) vs RapidOCR `42.67%` CER / `0.00%` exact (`2,307.94 ms`). Separate evaluation on 10 unseen real CC-BY-4.0 `sinhala_lk_acts` scanned pages measured `91.70%` CER (Custom ONNX over detected lines) vs `95.63%` CER (RapidOCR), documenting the real-world domain gap before production.
+- **OCR Studio Sinhala Dashboard & Regression Tests (`app/services/training_dashboard.py`, `studio/src/components/TrainingPanel.tsx`, `tests/test_v043_sinhala_ocr.py`)**: Integrated live `sinhala_preparation` metrics into Model Training Dashboard; preserved `01_financial_numerical` and `02_tamil_ocr` checkpoints untouched; deployment remains blocked (`experimental_not_deployed`).
+
 ## [0.4.2-dev] — 2026-12-17 (branch `feature/local-training-v0.4.0`)
 
 ### Added

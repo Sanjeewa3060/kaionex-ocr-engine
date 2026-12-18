@@ -147,3 +147,41 @@
 
 - **ONNX Numerical Parity**: `onnx_verified = True`, `max_abs_diff = 1e-05`, **`100.00%` exact prediction agreement (`1,505 / 1,505`)**, **`106.3×` faster on CPU** than RapidOCR.
 - **Honest Limitation**: On long out-of-domain CC-BY-4.0 Wikipedia prose lines (`5` test samples, only `35` in train), CER remains `87.22%`, confirming the model has specialized on Sri Lankan Tamil financial lines (`0.02%` CER) and still requires real photographed Sri Lankan Tamil bills/receipts plus broader Tamil vocabulary before production promotion.
+
+---
+
+## 8. v0.4.3 Local GPU Experiment — Printed Sinhala CRNN + CTC (`2026-12-18`)
+
+**Environment**: Local Conda `kaionex-ocr` (`Python 3.11.18`, `torch 2.7.1+cu118`, **NVIDIA GeForce RTX 3050 Laptop GPU 4 GB VRAM**, `onnxruntime 1.32.0`, `rapidocr-onnxruntime 1.4.4`)  
+**Dataset**: `kaionex_v030_04_sinhala_text_recognition.zip` (`10,025` total across `45` writer-disjoint groups; `0` group/SHA-256 leakage) — **strictly separated by granularity & origin**:
+- **Single-Line Synthetic Printed Sinhala Financial Lines**: `6,250` train / `2,500` val / `1,250` isolated held-out test (`100.0%` NFC, `100.0%` vocab coverage, `1,036` ZWJ conjuncts including `301` Yansaya `්‍ය` & `732` Rakaransaya `්‍ර`, `0` CTC length violations).
+- **Real Public CC-BY-4.0 `sinhala_lk_acts` Scanned Legal Pages (`25` full A4 pages, `1630×2317`–`2480×3509 px`, `1,052–2,326` chars/page)**: Excluded from single-line CRNN training and evaluated separately via line detection (`10` unseen pages).
+- **Genuine Handwritten Sinhala**: `0` commercially licensed samples (strictly separated).
+
+**Training Config**: Passed 150-sample, 2-epoch GPU smoke test (`10.31 s`, peak VRAM `264.1 MB`, `0` OOMs, checkpoint recovery verified). Full run: `10` epochs, `batch_size=4`, `grad_accum=4`, `num_workers=0`, `lazy_load=True`, `max_width=512`, CUDA AMP + FP32 `CTCLoss`, `CosineAnnealingLR` (`1e-3 -> 1e-5`), validation early stopping (`patience=4`), **`0` OOMs**, peak VRAM **`263.1 MB`**. Best checkpoint = **Epoch 9** (`val_cer = 0.37%`, `val_wer = 1.60%`, `val_exact = 92.44%`, `empty = 0.0%`).  
+**Deployment Gate**: `experimental_not_deployed` (`auto_deploy_blocked = True`).
+
+### 8.1 Full `1,250`-Sample Isolated Synthetic Held-Out Test (`test_lines.jsonl`)
+
+| Model | Samples | Mean CER | Digit CER | Mean WER | Exact String | Exact Numerical | ONNX Parity | Mean Latency |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Custom Sinhala CRNN (PyTorch GPU)** | 1,250 | `0.007%` | — | `0.04%` | `99.84%` | — | — | `14.14 ms` |
+| **Custom Sinhala CRNN (ONNX CPU)** | 1,250 | **`0.007%`** | **`0.013%`** | **`0.04%`** | **`99.84%`** | **`99.92%`** | **`100.00%`** | **`10.48 ms`** |
+
+### 8.2 Identical `150`-Sample Held-Out Synthetic Lines Comparison (RapidOCR vs. Custom Sinhala CRNN)
+
+| Model | Samples | Mean CER | Digit CER | Mean WER | Exact String | Exact Numerical | Mean Latency |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Pretrained RapidOCR (PP-OCRv4)** | 150 | `42.67%` | `21.96%` | `56.64%` | `0.00%` | `27.33%` | `2,307.94 ms` |
+| **Custom Sinhala CRNN (PyTorch GPU)** | 150 | **`0.03%`** | **`0.11%`** | **`0.17%`** | **`99.33%`** | **`99.33%`** | **`71.27 ms`** |
+| **Custom Sinhala CRNN (ONNX CPU)** | 150 | **`0.03%`** | **`0.11%`** | **`0.17%`** | **`99.33%`** | **`99.33%`** | **`22.94 ms`** |
+
+### 8.3 Separate Out-of-Domain Real Public Evaluation (`sinhala_lk_acts`, 10 Unseen CC-BY-4.0 Scanned Pages)
+
+| Pipeline | Pages | Mean Page CER | Mean Page WER | Mean Latency | Notes |
+| :--- | ---: | ---: | ---: | ---: | :--- |
+| **Pretrained RapidOCR (Full Page)** | 10 | `95.63%` | `99.07%` | `10,143.96 ms` | Stock EN/CJK weights cannot read Sinhala |
+| **RapidOCR Det + Custom Sinhala ONNX** | 10 | `91.70%` | `99.84%` | `408.45 ms` (rec) | Out-of-domain dense legal typography + unseen vocabulary |
+
+- **ONNX Numerical Parity**: `onnx_verified = True`, `max_abs_diff = 1e-05`, **`100.00%` exact prediction agreement (`1,250 / 1,250`)**, **`100.6×` faster on CPU** than RapidOCR.
+- **Critical Domain-Gap Blocker**: High CER (`91.70%`) on unseen real scanned legal pages confirms the model is specialized to synthetic Sinhala financial lines (`0.007%` CER) and requires real photographed Sri Lankan Sinhala receipts plus line-cropped real Sinhala text (`pathnirvana/sinhala-pali-ocr-lines`, CC-BY-4.0) before production consideration.
